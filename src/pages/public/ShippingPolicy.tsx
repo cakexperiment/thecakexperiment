@@ -116,7 +116,7 @@ export const ShippingPolicy: React.FC = () => {
               Studio Fulfillment Inquiries
             </h3>
             <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-              For custom delivery dates, address updates before dispatch, or corporate bulk gifting inquiries, contact our dispatch concierge at <strong>bonjour@cakexperiment.com</strong> or phone <strong>+91 (0) 98765 43210</strong>.
+              For custom delivery dates, address updates before dispatch, or corporate bulk gifting inquiries, contact our dispatch concierge at <strong>info.cakexperiment@gmail.com</strong> or phone <strong>+91 (0) 98765 43210</strong>.
             </p>
           </section>
         </div>

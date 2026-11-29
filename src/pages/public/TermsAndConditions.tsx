@@ -84,7 +84,7 @@ export const TermsAndConditions: React.FC = () => {
               3. User Eligibility & Accounts
             </h2>
             <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-              To access course material or complete purchases, you may be required to create an account. You agree to provide accurate, true, and complete information. You are solely responsible for safeguarding your login credentials. If you suspect unauthorized access to your account, you must notify our concierge immediately at <strong>bonjour@cakexperiment.com</strong>.
+              To access course material or complete purchases, you may be required to create an account. You agree to provide accurate, true, and complete information. You are solely responsible for safeguarding your login credentials. If you suspect unauthorized access to your account, you must notify our concierge immediately at <strong>info.cakexperiment@gmail.com</strong>.
             </p>
           </section>
 
@@ -132,7 +132,7 @@ export const TermsAndConditions: React.FC = () => {
               Concierge & Grievance Contact
             </h3>
             <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-              Cakexperiment Academy & Studio • Email: <strong>bonjour@cakexperiment.com</strong> • Phone: <strong>+91 (0) 98765 43210</strong> • Operational Address: Cakexperiment Studio & Atelier, Rue de Patisserie, Bengaluru, Karnataka, India.
+              Cakexperiment Academy & Studio • Email: <strong>info.cakexperiment@gmail.com</strong> • Phone: <strong>+91 (0) 98765 43210</strong> • Operational Address: Cakexperiment Studio & Atelier, Rue de Patisserie, Bengaluru, Karnataka, India.
             </p>
           </section>
         </div>

@@ -72,7 +72,7 @@ export const Footer: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.9rem', color: '#FFF8F5', opacity: 0.85 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <Mail size={16} color="var(--color-rose)" />
-                <a href="mailto:bonjour@cakexperiment.com" style={{ color: '#FFF8F5', textDecoration: 'none' }}>bonjour@cakexperiment.com</a>
+                <a href="mailto:info.cakexperiment@gmail.com" style={{ color: '#FFF8F5', textDecoration: 'none' }}>info.cakexperiment@gmail.com</a>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <Phone size={16} color="var(--color-rose)" />

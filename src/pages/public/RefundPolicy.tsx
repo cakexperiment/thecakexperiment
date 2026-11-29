@@ -86,7 +86,7 @@ export const RefundPolicy: React.FC = () => {
             </p>
             <ul style={{ paddingLeft: '1.25rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '0.5rem', margin: 0 }}>
               <li>
-                <strong>7-Day Course Satisfaction Window:</strong> If you face technical impediments accessing the course or find that the curriculum does not match its advertised outline, you may contact our concierge at <strong>bonjour@cakexperiment.com</strong> within 7 days of purchase.
+                <strong>7-Day Course Satisfaction Window:</strong> If you face technical impediments accessing the course or find that the curriculum does not match its advertised outline, you may contact our concierge at <strong>info.cakexperiment@gmail.com</strong> within 7 days of purchase.
               </li>
               <li>
                 If less than 20% of the course video lessons have been consumed and no diploma certificate has been issued, our support team will process a 100% full refund to your original payment method.
@@ -131,7 +131,7 @@ export const RefundPolicy: React.FC = () => {
               To initiate a cancellation or refund, please reach out to our Concierge Desk with your Order ID:
             </p>
             <div style={{ backgroundColor: 'var(--color-cream)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)', fontSize: '0.92rem' }}>
-              <div><strong>Email:</strong> bonjour@cakexperiment.com (Subject: "Refund Request - [Your Order ID]")</div>
+              <div><strong>Email:</strong> info.cakexperiment@gmail.com (Subject: "Refund Request - [Your Order ID]")</div>
               <div style={{ marginTop: '0.35rem' }}><strong>Concierge WhatsApp / Phone:</strong> +91 82489 57918 / +91 (0) 98765 43210</div>
               <div style={{ marginTop: '0.35rem' }}><strong>Operating Hours:</strong> Monday – Saturday, 9:00 AM – 6:00 PM IST</div>
             </div>

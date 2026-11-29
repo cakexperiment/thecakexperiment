@@ -1324,7 +1324,7 @@ const initialReviews: Review[] = [
 const initialSettings: AcademySettings = {
   academyName: 'Cakexperiment',
   tagline: 'Artisanal Cake Academy & Digital Masterclasses',
-  supportEmail: 'bonjour@cakexperiment.com',
+  supportEmail: 'info.cakexperiment@gmail.com',
   supportPhone: '+91 (0) 98765 43210',
   currency: 'INR',
   currencySymbol: '₹',

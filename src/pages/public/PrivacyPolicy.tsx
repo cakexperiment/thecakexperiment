@@ -121,7 +121,7 @@ export const PrivacyPolicy: React.FC = () => {
               Data Protection & Privacy Officer
             </h3>
             <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-              If you have inquiries regarding your personal data or wish to request data correction or deletion, please write to us at <strong>bonjour@cakexperiment.com</strong>.
+              If you have inquiries regarding your personal data or wish to request data correction or deletion, please write to us at <strong>info.cakexperiment@gmail.com</strong>.
             </p>
           </section>
         </div>

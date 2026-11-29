@@ -89,8 +89,8 @@ export const Contact: React.FC = () => {
                 </div>
                 <div>
                   <div style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-berry)', letterSpacing: '0.04em' }}>Official Support Email</div>
-                  <a href="mailto:bonjour@cakexperiment.com" style={{ color: 'var(--color-plum)', fontWeight: 600, fontSize: '0.95rem', marginTop: '0.2rem', display: 'block', textDecoration: 'none' }}>
-                    bonjour@cakexperiment.com
+                  <a href="mailto:info.cakexperiment@gmail.com" style={{ color: 'var(--color-plum)', fontWeight: 600, fontSize: '0.95rem', marginTop: '0.2rem', display: 'block', textDecoration: 'none' }}>
+                    info.cakexperiment@gmail.com
                   </a>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Responses within 12 business hours</div>
                 </div>
