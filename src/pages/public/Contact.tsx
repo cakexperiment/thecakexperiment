@@ -103,7 +103,7 @@ export const Contact: React.FC = () => {
                 <div>
                   <div style={{ fontSize: '0.8rem', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-berry)', letterSpacing: '0.04em' }}>Helpline & WhatsApp Concierge</div>
                   <div style={{ color: 'var(--color-plum)', fontWeight: 600, fontSize: '0.95rem', marginTop: '0.2rem' }}>
-                    +91 82489 57918 / +91 (0) 98765 43210
+                    +91 73974 36722 / +91 93630 36722
                   </div>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Call or WhatsApp support available</div>
                 </div>

@@ -58092,7 +58092,7 @@ async function getStoreConfigFromDb() {
     standardDeliveryDaysMax: Number(row.standard_delivery_days_max ?? 7),
     expressDeliveryDaysMin: Number(row.express_delivery_days_min ?? 2),
     expressDeliveryDaysMax: Number(row.express_delivery_days_max ?? 3),
-    whatsappNumber: "918248957918"
+    whatsappNumber: "917397436722"
   };
   setCached("store-config", config, 6e4);
   return config;
@@ -61535,7 +61535,7 @@ async function handleCreateWhatsAppOrder(req, res) {
     `;
     await dispatchEmailAsync(generateOrderCreatedEmail(session.email, session.name, orderNumber, course.title, actualAmount));
   }
-  const whatsappNumber = "918248957918";
+  const whatsappNumber = "917397436722";
   const whatsappMessage = `Hello! I would like to purchase a course from Cakexperiment.
 
 ORDER DETAILS:
@@ -61680,7 +61680,7 @@ Amount: \u20B9${o3.total_amount}
 Please guide me through completing the payment.`;
     return {
       ...o3,
-      whatsappUrl: `https://wa.me/918248957918?text=${encodeURIComponent(msg)}`
+      whatsappUrl: `https://wa.me/917397436722?text=${encodeURIComponent(msg)}`
     };
   });
   res.statusCode = 200;

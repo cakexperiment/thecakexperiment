@@ -10,7 +10,7 @@ import {
   Package
 } from 'lucide-react';
 
-const WHATSAPP_NUMBER = '918248957918';
+const WHATSAPP_NUMBER = '917397436722';
 
 export const FeaturedProductsSection: React.FC = () => {
   const { isAuthenticated } = useAuth();

@@ -27,7 +27,7 @@ const DEFAULT_STORE_CONFIG: StoreConfig = {
   standardDeliveryDaysMax: 7,
   expressDeliveryDaysMin: 2,
   expressDeliveryDaysMax: 3,
-  whatsappNumber: '918248957918'
+  whatsappNumber: '917397436722'
 };
 
 interface ShopState {

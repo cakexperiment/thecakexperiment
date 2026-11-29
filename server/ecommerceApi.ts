@@ -156,7 +156,7 @@ async function getStoreConfigFromDb() {
     standardDeliveryDaysMax: Number(row.standard_delivery_days_max ?? 7),
     expressDeliveryDaysMin: Number(row.express_delivery_days_min ?? 2),
     expressDeliveryDaysMax: Number(row.express_delivery_days_max ?? 3),
-    whatsappNumber: '918248957918'
+    whatsappNumber: '917397436722'
   };
   setCached('store-config', config, 60_000);
   return config;

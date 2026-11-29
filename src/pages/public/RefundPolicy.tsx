@@ -132,7 +132,7 @@ export const RefundPolicy: React.FC = () => {
             </p>
             <div style={{ backgroundColor: 'var(--color-cream)', padding: '1.25rem', borderRadius: '14px', border: '1px solid var(--border-subtle)', fontSize: '0.92rem' }}>
               <div><strong>Email:</strong> info.cakexperiment@gmail.com (Subject: "Refund Request - [Your Order ID]")</div>
-              <div style={{ marginTop: '0.35rem' }}><strong>Concierge WhatsApp / Phone:</strong> +91 82489 57918 / +91 (0) 98765 43210</div>
+              <div style={{ marginTop: '0.35rem' }}><strong>Concierge WhatsApp / Phone:</strong> +91 73974 36722 / +91 93630 36722</div>
               <div style={{ marginTop: '0.35rem' }}><strong>Operating Hours:</strong> Monday – Saturday, 9:00 AM – 6:00 PM IST</div>
             </div>
           </section>

@@ -49,4 +49,4 @@ export const RIBBON_OPTIONS = [
   { id: 'burgundy', name: 'Crimson Burgundy Ribbon', color: '#A95768' }
 ];
 
-export const STUDIO_WHATSAPP_NUMBER = '918248957918';
+export const STUDIO_WHATSAPP_NUMBER = '917397436722';

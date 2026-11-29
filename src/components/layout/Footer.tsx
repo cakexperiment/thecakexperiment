@@ -76,7 +76,7 @@ export const Footer: React.FC = () => {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <Phone size={16} color="var(--color-rose)" />
-                <span>+91 82489 57918 / +91 (0) 98765 43210</span>
+                <span>+91 73974 36722 / +91 93630 36722</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem' }}>
                 <MapPin size={16} color="var(--color-rose)" style={{ flexShrink: 0, marginTop: '2px' }} />

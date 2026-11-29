@@ -132,7 +132,7 @@ export const TermsAndConditions: React.FC = () => {
               Concierge & Grievance Contact
             </h3>
             <p style={{ color: 'var(--text-muted)', margin: 0 }}>
-              Cakexperiment Academy & Studio • Email: <strong>info.cakexperiment@gmail.com</strong> • Phone: <strong>+91 (0) 98765 43210</strong> • Operational Address: Cakexperiment Studio & Atelier, Rue de Patisserie, Bengaluru, Karnataka, India.
+              Cakexperiment Academy & Studio • Email: <strong>info.cakexperiment@gmail.com</strong> • Phone: <strong>+91 73974 36722 / +91 93630 36722</strong> • Operational Address: Cakexperiment Studio & Atelier, Rue de Patisserie, Bengaluru, Karnataka, India.
             </p>
           </section>
         </div>

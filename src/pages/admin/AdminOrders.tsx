@@ -275,7 +275,7 @@ export const AdminOrders: React.FC = () => {
   const handleContactCustomer = (order: OrderItem) => {
     const phone = order.customer_phone?.replace(/[^0-9]/g, '') || '';
     const text = encodeURIComponent(`Hello ${order.customer_name}! This is the Cakexperiment studio concierge regarding your course order #${order.order_number} for "${order.course_name}". How may we assist with your payment?`);
-    const waUrl = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/918248957918?text=${text}`;
+    const waUrl = phone ? `https://wa.me/${phone}?text=${text}` : `https://wa.me/917397436722?text=${text}`;
     window.open(waUrl, '_blank');
   };
 

@@ -85,7 +85,7 @@ export const MyPurchases: React.FC = () => {
         course_thumbnail: o.courseThumbnail,
         payment_status: o.paymentStatus === 'paid' ? 'CONFIRMED' : 'AWAITING_CONFIRMATION',
         course_access_status: o.paymentStatus === 'paid' ? 'UNLOCKED' : 'LOCKED',
-        whatsappUrl: `https://wa.me/918248957918?text=${encodeURIComponent(`Hello! Order inquiry for #${o.orderNumber}`)}`
+        whatsappUrl: `https://wa.me/917397436722?text=${encodeURIComponent(`Hello! Order inquiry for #${o.orderNumber}`)}`
       }));
       setOrders(mapped);
     }

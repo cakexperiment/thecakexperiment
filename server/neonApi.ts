@@ -914,7 +914,7 @@ async function handleCreateWhatsAppOrder(req: IncomingMessage, res: ServerRespon
   }
 
   // Construct official WhatsApp concierge message with actual database values
-  const whatsappNumber = '918248957918';
+  const whatsappNumber = '917397436722';
   const whatsappMessage = `Hello! I would like to purchase a course from Cakexperiment.
 
 ORDER DETAILS:
@@ -1091,7 +1091,7 @@ Amount: ₹${o.total_amount}
 Please guide me through completing the payment.`;
     return {
       ...o,
-      whatsappUrl: `https://wa.me/918248957918?text=${encodeURIComponent(msg)}`
+      whatsappUrl: `https://wa.me/917397436722?text=${encodeURIComponent(msg)}`
     };
   });
 

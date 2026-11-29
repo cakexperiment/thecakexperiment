@@ -1325,7 +1325,7 @@ const initialSettings: AcademySettings = {
   academyName: 'Cakexperiment',
   tagline: 'Artisanal Cake Academy & Digital Masterclasses',
   supportEmail: 'info.cakexperiment@gmail.com',
-  supportPhone: '+91 (0) 98765 43210',
+  supportPhone: '+91 73974 36722 / +91 93630 36722',
   currency: 'INR',
   currencySymbol: '₹',
   defaultCoursePrice: 499,
@@ -1470,7 +1470,7 @@ export const initialBakeryOrders: BakeryOrder[] = [
       { status: 'ORDER_RECEIVED', timestamp: '2026-02-10T14:30:00Z', note: 'Order confirmed and registered in Cakexperiment kitchen queue.' },
       { status: 'IN_KITCHEN', timestamp: '2026-02-10T16:00:00Z', note: 'Sponge baked fresh; Chef Anisha is layering Belgian dark ganache.' }
     ],
-    whatsappUrl: 'https://wa.me/918248957918?text=Order%20CK-BK-7492',
+    whatsappUrl: 'https://wa.me/917397436722?text=Order%20CK-BK-7492',
     createdAt: '2026-02-10T14:30:00Z'
   }
 ];
