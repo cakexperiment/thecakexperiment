@@ -579,7 +579,7 @@ export const CourseDetail: React.FC = () => {
             style={{
               backgroundColor: '#FFFFFF',
               borderRadius: 'var(--radius-lg)',
-              padding: '2.5rem',
+              padding: 'clamp(1.25rem, 3vw, 2.5rem)',
               border: '1px solid var(--border-subtle)',
               boxShadow: 'var(--shadow-sm)'
             }}
@@ -591,7 +591,7 @@ export const CourseDetail: React.FC = () => {
               {courseDescription}
             </p>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem', paddingTop: '2rem', borderTop: '1px solid var(--border-subtle)' }}>
+            <div className="course-specs-grid">
               {/* Prerequisites Column */}
               <div>
                 <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -634,7 +634,7 @@ export const CourseDetail: React.FC = () => {
             style={{
               backgroundColor: '#FFFFFF',
               borderRadius: 'var(--radius-lg)',
-              padding: '2.5rem',
+              padding: 'clamp(1.25rem, 3vw, 2.5rem)',
               border: '1px solid var(--border-subtle)',
               boxShadow: 'var(--shadow-sm)'
             }}
@@ -648,7 +648,7 @@ export const CourseDetail: React.FC = () => {
               </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.4rem' }}>
+            <div className="learning-outcomes-grid">
               {learningOutcomes.map((outcome, idx) => (
                 <div
                   key={idx}
@@ -694,7 +694,7 @@ export const CourseDetail: React.FC = () => {
             style={{
               backgroundColor: '#FFFFFF',
               borderRadius: 'var(--radius-lg)',
-              padding: '2.5rem',
+              padding: 'clamp(1.25rem, 3vw, 2.5rem)',
               border: '1px solid var(--border-subtle)',
               boxShadow: 'var(--shadow-sm)'
             }}
@@ -715,14 +715,7 @@ export const CourseDetail: React.FC = () => {
             </div>
 
             {/* HORIZONTAL Module Presentation Grid */}
-            <div
-              className="horizontal-curriculum-grid"
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-                gap: '1.5rem'
-              }}
-            >
+            <div className="horizontal-curriculum-grid">
               {modules.map((mod, mIdx) => {
                 const isOpen = !!openModules[mod.id];
                 const lessonCount = mod.lessons?.length || 0;
@@ -865,7 +858,7 @@ export const CourseDetail: React.FC = () => {
             style={{
               backgroundColor: '#FFFFFF',
               borderRadius: 'var(--radius-lg)',
-              padding: '2.5rem',
+              padding: 'clamp(1.25rem, 3vw, 2.5rem)',
               border: '1px solid var(--border-subtle)',
               boxShadow: 'var(--shadow-sm)'
             }}
@@ -879,7 +872,7 @@ export const CourseDetail: React.FC = () => {
               </p>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.25rem' }}>
+            <div className="masterclass-includes-grid">
               {[
                 {
                   icon: <Play size={20} color="var(--color-berry)" />,
@@ -969,13 +962,13 @@ export const CourseDetail: React.FC = () => {
           style={{
             backgroundColor: '#FFFFFF',
             borderRadius: 'var(--radius-lg)',
-            padding: '2.5rem',
+            padding: 'clamp(1.25rem, 3vw, 2.5rem)',
             border: '1px solid var(--border-subtle)',
             boxShadow: 'var(--shadow-sm)'
           }}
         >
           {/* Header */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '2rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '2rem' }}>
             <div>
               <h2 style={{ fontSize: '1.6rem', color: 'var(--color-plum)', fontWeight: 600, marginBottom: '0.25rem' }}>
                 Ratings and Reviews
@@ -992,18 +985,7 @@ export const CourseDetail: React.FC = () => {
           </div>
 
           {/* A. Play Store-Style Review Summary Grid */}
-          <div
-            className="playstore-summary-grid"
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(220px, 1fr) 2fr',
-              gap: '2.5rem',
-              alignItems: 'center',
-              paddingBottom: '2.5rem',
-              borderBottom: '1px solid var(--border-subtle)',
-              marginBottom: '2rem'
-            }}
-          >
+          <div className="playstore-summary-grid">
             {/* Left: Big Score & Stars */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
               <div style={{ fontSize: '3.6rem', fontWeight: 700, color: 'var(--color-plum)', lineHeight: 1 }}>
@@ -1349,7 +1331,7 @@ export const CourseDetail: React.FC = () => {
             {/* Modal Review Scrollable List */}
             <div
               style={{
-                padding: '1.5rem 1.75rem',
+                padding: 'clamp(0.85rem, 2.5vw, 1.75rem)',
                 overflowY: 'auto',
                 flex: 1,
                 display: 'flex',

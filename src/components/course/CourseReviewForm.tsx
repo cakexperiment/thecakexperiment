@@ -393,20 +393,24 @@ export const CourseReviewForm: React.FC<CourseReviewFormProps> = ({
         background: 'linear-gradient(135deg, #FFF9FA 0%, #FFFFFF 100%)',
         border: '1.5px solid rgba(87, 51, 58, 0.16)',
         borderRadius: '16px',
-        padding: '1.35rem 1.5rem',
+        padding: 'clamp(1rem, 2.5vw, 1.4rem)',
         boxShadow: '0 4px 16px rgba(87, 51, 58, 0.05)',
         display: 'flex',
         flexDirection: 'column',
-        gap: '0.95rem'
+        gap: '0.95rem',
+        maxWidth: '100%',
+        boxSizing: 'border-box'
       }}
     >
       {/* Top Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', minWidth: 0, flex: 1 }}>
           <div
             style={{
               width: '36px',
               height: '36px',
+              minWidth: '36px',
+              flexShrink: 0,
               borderRadius: '50%',
               backgroundColor: 'var(--color-blush)',
               color: 'var(--color-berry)',
@@ -419,8 +423,8 @@ export const CourseReviewForm: React.FC<CourseReviewFormProps> = ({
           >
             {initialLetter}
           </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+          <div style={{ minWidth: 0, flex: 1 }}>
+            <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem' }}>
               <span style={{ fontWeight: 600, color: 'var(--color-plum)', fontSize: '0.95rem' }}>
                 {isEditing ? 'Edit Your Review' : 'Leave your comment & review'}
               </span>
@@ -434,13 +438,14 @@ export const CourseReviewForm: React.FC<CourseReviewFormProps> = ({
                   color: '#2E7D32',
                   backgroundColor: 'rgba(46, 125, 50, 0.08)',
                   padding: '0.12rem 0.45rem',
-                  borderRadius: '9999px'
+                  borderRadius: '9999px',
+                  whiteSpace: 'nowrap'
                 }}
               >
                 <CheckCircle2 size={10} /> Verified Enrolled Student
               </span>
             </div>
-            <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+            <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', color: 'var(--text-muted)', wordBreak: 'break-word' }}>
               {user?.name || user?.email} • Sharing feedback for {courseTitle}
             </p>
           </div>
@@ -469,8 +474,8 @@ export const CourseReviewForm: React.FC<CourseReviewFormProps> = ({
         <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.35rem' }}>
           Your Rating
         </label>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <div style={{ display: 'flex', gap: '3px' }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+          <div style={{ display: 'flex', gap: '3px', flexShrink: 0 }}>
             {[1, 2, 3, 4, 5].map(starNum => {
               const filled = starNum <= activeRating;
               return (
@@ -500,7 +505,7 @@ export const CourseReviewForm: React.FC<CourseReviewFormProps> = ({
               );
             })}
           </div>
-          <span style={{ fontSize: '0.82rem', color: 'var(--color-berry)', fontWeight: 600, marginLeft: '0.5rem' }}>
+          <span style={{ fontSize: '0.82rem', color: 'var(--color-berry)', fontWeight: 600 }}>
             {RATING_LABELS[activeRating] || 'Click stars to rate'}
           </span>
         </div>

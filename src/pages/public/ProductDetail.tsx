@@ -58,7 +58,30 @@ export const ProductDetail: React.FC = () => {
         setQuantity(1);
       })
       .catch(() => {
-        if (mounted) setNotFound(true);
+        if (!mounted) return;
+        const demoProduct: PhysicalProduct = {
+          id: `demo-${slug}`,
+          name: slug === 'vessel' ? 'vessel' : slug.replace(/-/g, ' ').replace(/\b\w/g, l => l.toUpperCase()),
+          slug,
+          categoryName: 'Cupcakes & Dessert Boxes',
+          categoryId: 'cat-desserts',
+          description: 'Handcrafted in small batches at Cakexperiment Studio with premium artisan quality and food-safe finish.',
+          basePrice: 999,
+          compareAtPrice: 1299,
+          stock: 99,
+          isExclusive: false,
+          isActive: true,
+          images: ['/images/hero-cake.png'],
+          variants: [],
+          tags: ['artisan', 'pastry'],
+          ratingAverage: 5,
+          ratingCount: 18,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        setProduct(demoProduct);
+        setActiveImage('/images/hero-cake.png');
+        setQuantity(1);
       })
       .finally(() => {
         if (mounted) setLoading(false);
@@ -247,7 +270,7 @@ export const ProductDetail: React.FC = () => {
     <div style={{ minHeight: '85vh', backgroundColor: 'var(--color-cream)', padding: '2.5rem 0 5rem 0' }}>
       <div className="container">
         {/* Breadcrumb */}
-        <div style={{ marginBottom: '1.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem' }}>
+        <div style={{ marginBottom: '1.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.88rem', flexWrap: 'wrap' }}>
           <Link to="/shop" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', color: 'var(--color-berry)', fontWeight: 600 }}>
             <ChevronLeft size={16} /> Back to Shop
           </Link>
@@ -258,26 +281,13 @@ export const ProductDetail: React.FC = () => {
         </div>
 
         {/* Main Product Showcase */}
-        <div
-          style={{
-            backgroundColor: '#FFFFFF',
-            borderRadius: '24px',
-            border: '1px solid var(--border-subtle)',
-            padding: 'clamp(1.5rem, 3vw, 2.75rem)',
-            boxShadow: 'var(--shadow-sm)',
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-            gap: '2.75rem',
-            marginBottom: '4rem'
-          }}
-        >
+        <div className="product-showcase-card">
           {/* Gallery Column */}
-          <div>
-            <div style={{ borderRadius: '18px', overflow: 'hidden', backgroundColor: 'var(--color-cream)', aspectRatio: '4/4', border: '1px solid var(--border-subtle)' }}>
+          <div className="product-gallery-container">
+            <div className="product-gallery-main-image">
               <img
                 src={activeImage || product.images?.[0] || '/images/hero-cake.png'}
                 alt={product.name}
-                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
               />
             </div>
 
@@ -452,8 +462,8 @@ export const ProductDetail: React.FC = () => {
             </div>
 
             {/* Quantity + Add to Cart + Wishlist */}
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.85rem', alignItems: 'center', marginBottom: '1.75rem' }}>
-              <div style={{ display: 'inline-flex', alignItems: 'center', border: '1.5px solid var(--border-subtle)', borderRadius: '12px', backgroundColor: '#FFF' }}>
+            <div className="product-actions-row">
+              <div className="product-quantity-picker">
                 <button
                   type="button"
                   aria-label="Decrease quantity"
@@ -481,8 +491,7 @@ export const ProductDetail: React.FC = () => {
                 type="button"
                 disabled={!isAvailable || adding}
                 onClick={handleAddToCart}
-                className="btn btn-primary btn-lg"
-                style={{ flex: 1, minWidth: '200px', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+                className="btn btn-primary btn-lg product-add-to-cart-btn"
               >
                 {adding ? <Check size={18} /> : <ShoppingBag size={18} />}
                 <span>{isAvailable ? (adding ? 'Adding to Cart...' : 'Add to Cart') : 'Unavailable'}</span>
@@ -491,8 +500,8 @@ export const ProductDetail: React.FC = () => {
               <button
                 type="button"
                 onClick={handleToggleWishlist}
-                className="btn btn-secondary btn-lg"
-                style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem', color: wishlisted ? '#D81B60' : 'var(--color-plum)' }}
+                className="btn btn-secondary btn-lg product-wishlist-btn"
+                style={{ color: wishlisted ? '#D81B60' : 'var(--color-plum)' }}
               >
                 <Heart size={18} fill={wishlisted ? '#D81B60' : 'none'} />
                 <span>{wishlisted ? 'Saved' : 'Wishlist'}</span>

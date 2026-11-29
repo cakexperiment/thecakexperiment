@@ -152,6 +152,14 @@ a {
   padding-right: 1.5rem;
 }
 
+@media (max-width: 640px) {
+  .container,
+  .container-narrow {
+    padding-left: 1rem;
+    padding-right: 1rem;
+  }
+}
+
 /* Luxury Buttons */
 .btn {
   display: inline-flex;
@@ -635,6 +643,182 @@ a {
 
 .input-field::placeholder {
   color: var(--text-light);
+}
+
+/* Product Detail Showcase & Mobile Responsiveness */
+.product-showcase-card {
+  background-color: #FFFFFF;
+  border-radius: 24px;
+  border: 1px solid var(--border-subtle);
+  padding: 2.5rem;
+  box-shadow: var(--shadow-sm);
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2.75rem;
+  margin-bottom: 4rem;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+
+.product-gallery-container {
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.product-gallery-main-image {
+  border-radius: 18px;
+  overflow: hidden;
+  background-color: var(--color-cream);
+  aspect-ratio: 1 / 1;
+  border: 1px solid var(--border-subtle);
+  width: 100%;
+  max-width: 100%;
+}
+
+.product-gallery-main-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.product-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.85rem;
+  align-items: center;
+  margin-bottom: 1.75rem;
+  width: 100%;
+  max-width: 100%;
+}
+
+.product-quantity-picker {
+  display: inline-flex;
+  align-items: center;
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 12px;
+  background-color: #FFF;
+}
+
+.product-add-to-cart-btn {
+  flex: 1 1 200px;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.product-wishlist-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+@media (max-width: 860px) {
+  .product-showcase-card {
+    grid-template-columns: 1fr;
+    gap: 1.75rem;
+    padding: 1.25rem;
+    border-radius: 18px;
+    margin-bottom: 2.5rem;
+  }
+}
+
+@media (max-width: 580px) {
+  .product-showcase-card {
+    padding: 1rem;
+    gap: 1.25rem;
+  }
+  .product-actions-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.65rem;
+  }
+  .product-quantity-picker {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .product-add-to-cart-btn,
+  .product-wishlist-btn {
+    width: 100%;
+    flex: none;
+    justify-content: center;
+    padding: 0.85rem 1.25rem;
+    font-size: 0.95rem;
+  }
+}
+
+/* Course Detail Responsive Layouts */
+.playstore-summary-grid {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 2fr;
+  gap: 2.5rem;
+  align-items: center;
+  padding-bottom: 2.5rem;
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 2rem;
+  width: 100%;
+  max-width: 100%;
+}
+
+.course-specs-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem;
+  padding-top: 2rem;
+  border-top: 1px solid var(--border-subtle);
+  width: 100%;
+  max-width: 100%;
+}
+
+.learning-outcomes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.4rem;
+  width: 100%;
+  max-width: 100%;
+}
+
+.horizontal-curriculum-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+}
+
+.masterclass-includes-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+  width: 100%;
+  max-width: 100%;
+}
+
+@media (max-width: 860px) {
+  .playstore-summary-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+    padding-bottom: 1.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .horizontal-curriculum-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .course-specs-grid,
+  .learning-outcomes-grid,
+  .masterclass-includes-grid {
+    grid-template-columns: 1fr;
+    gap: 1rem;
+  }
 }
 
 /* ==========================================================================
