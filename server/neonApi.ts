@@ -1027,8 +1027,8 @@ async function handleProcessRazorpayCoursePayment(req: IncomingMessage, res: Ser
       activated_at = NOW();
   `;
 
-  // 5. Send Order Confirmation Email asynchronously
-  await dispatchEmailAsync(generateOrderCreatedEmail(session.email, session.name, orderNumber, course.title, actualAmount));
+  // 5. Send Instant Enrollment & Payment Confirmation Email asynchronously
+  await dispatchEmailAsync(generateCourseActivatedEmail(session.email, session.name, course.title, orderNumber));
 
   res.statusCode = 200;
   res.end(

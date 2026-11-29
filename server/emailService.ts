@@ -14,6 +14,7 @@ export interface OrderEmailData {
   shippingAmount?: number;
   shippingCost?: number;
   totalAmount: number;
+  paymentMethod?: string;
   expectedDeliveryDate?: string;
   items: OrderEmailItem[];
   shippingAddress?: {
@@ -448,19 +449,24 @@ export function generateProductOrderPlacedEmail(to: string, order: OrderEmailDat
     .filter(Boolean)
     .join(', ');
 
+  const isRazorpay = String(order.paymentMethod || '').toUpperCase() === 'RAZORPAY';
   const shipCost = Number(order.shippingAmount ?? order.shippingCost ?? 0);
-  const subject = `Order confirmation: ${order.orderNumber}`;
+  const subject = isRazorpay
+    ? `Order & Payment Confirmed: ${order.orderNumber} — Thank You!`
+    : `Order confirmation: ${order.orderNumber}`;
   const text = [
     `Hello ${order.customerName},`,
     '',
-    `Thank you for your order with Cakexperiment. Your Cash on Delivery order ${order.orderNumber} has been placed.`,
+    isRazorpay
+      ? `Thank you for your order with Cakexperiment! Your online payment has been received and order ${order.orderNumber} is confirmed.`
+      : `Thank you for your order with Cakexperiment. Your Cash on Delivery order ${order.orderNumber} has been placed.`,
     '',
     'Items:',
     itemLines,
     '',
     `Subtotal: ${formatInr(order.subtotalAmount)}`,
     `Shipping: ${shipCost > 0 ? formatInr(shipCost) : 'Complimentary'}`,
-    `Total (Cash on Delivery): ${formatInr(order.totalAmount)}`,
+    `${isRazorpay ? 'Total Paid (Razorpay)' : 'Total (Cash on Delivery)'}: ${formatInr(order.totalAmount)}`,
     order.expectedDeliveryDate ? `Estimated Delivery: ${order.expectedDeliveryDate}` : '',
     addressText ? `Delivery Address: ${addressText}` : '',
     '',
@@ -474,13 +480,19 @@ export function generateProductOrderPlacedEmail(to: string, order: OrderEmailDat
 
   const html = buildBrandedHtml(
     subject,
-    `Order ${order.orderNumber} placed — ${formatInr(order.totalAmount)} COD`,
+    isRazorpay
+      ? `Payment confirmed for order ${order.orderNumber} — ${formatInr(order.totalAmount)}`
+      : `Order ${order.orderNumber} placed — ${formatInr(order.totalAmount)} COD`,
     `<p style="margin-top:0;">Hello ${escapeHtml(order.customerName)},</p>
-     <p>Thank you for shopping with Cakexperiment. We have received your order and our studio team is preparing it with care.</p>
+     <p>${
+       isRazorpay
+         ? 'Thank you for shopping with Cakexperiment! Your online payment via Razorpay has been confirmed, and our studio team is preparing your order with care.'
+         : 'Thank you for shopping with Cakexperiment. We have received your order and our studio team is preparing it with care.'
+     }</p>
      ${renderSummaryBox([
        ['Order Number', order.orderNumber],
-       ['Payment Method', 'Cash on Delivery (COD)'],
-       ['Total Payable on Delivery', formatInr(order.totalAmount)],
+       ['Payment Method', isRazorpay ? 'Razorpay Online (Paid)' : 'Cash on Delivery (COD)'],
+       [isRazorpay ? 'Total Paid' : 'Total Payable on Delivery', formatInr(order.totalAmount)],
        ...(order.expectedDeliveryDate ? [['Estimated Delivery', order.expectedDeliveryDate] as [string, string]] : []),
        ...(addressText ? [['Delivery Address', addressText] as [string, string]] : [])
      ])}
@@ -508,13 +520,18 @@ export function generateHamperOrderPlacedEmail(to: string, order: OrderEmailData
   const baseUrl = getAppBaseUrl();
   const trackUrl = `${baseUrl}/track-order/${encodeURIComponent(order.orderNumber)}`;
   const h = order.hamperDetails || {};
-  const subject = `Gift hamper order received: ${order.orderNumber}`;
+  const isRazorpay = String(order.paymentMethod || '').toUpperCase() === 'RAZORPAY';
+  const subject = isRazorpay
+    ? `Gift Hamper Payment Confirmed: ${order.orderNumber} — Thank You!`
+    : `Gift hamper order received: ${order.orderNumber}`;
 
   const text = [
     `Hello ${order.customerName},`,
     '',
-    `We have received your bespoke Gift Hamper order (${order.orderNumber}).`,
-    `Total: ${formatInr(order.totalAmount)}`,
+    isRazorpay
+      ? `Thank you for your purchase! Your online payment via Razorpay is confirmed for your bespoke Gift Hamper order (${order.orderNumber}).`
+      : `We have received your bespoke Gift Hamper order (${order.orderNumber}).`,
+    `${isRazorpay ? 'Total Paid' : 'Total'}: ${formatInr(order.totalAmount)}`,
     h.occasion ? `Occasion: ${h.occasion}` : '',
     h.ribbonStyle ? `Ribbon Style: ${h.ribbonStyle}` : '',
     h.recipientName ? `Recipient: ${h.recipientName}` : '',
@@ -530,12 +547,19 @@ export function generateHamperOrderPlacedEmail(to: string, order: OrderEmailData
 
   const html = buildBrandedHtml(
     subject,
-    `Gift hamper order ${order.orderNumber} recorded`,
+    isRazorpay
+      ? `Gift hamper payment confirmed for ${order.orderNumber}`
+      : `Gift hamper order ${order.orderNumber} recorded`,
     `<p style="margin-top:0;">Hello ${escapeHtml(order.customerName)},</p>
-     <p>Thank you for ordering a bespoke <strong>Signature Celebration Gift Hamper</strong>. Your customization details are saved with our studio.</p>
+     <p>${
+       isRazorpay
+         ? 'Thank you for your order! Your online payment via Razorpay has been confirmed, and our studio artisans are preparing your bespoke <strong>Signature Celebration Gift Hamper</strong>.'
+         : 'Thank you for ordering a bespoke <strong>Signature Celebration Gift Hamper</strong>. Your customization details are saved with our studio.'
+     }</p>
      ${renderSummaryBox([
        ['Order Number', order.orderNumber],
-       ['Total Amount', formatInr(order.totalAmount)],
+       ...(isRazorpay ? [['Payment Status', 'Paid Online via Razorpay'] as [string, string]] : []),
+       [isRazorpay ? 'Amount Paid' : 'Total Amount', formatInr(order.totalAmount)],
        ...(h.occasion ? [['Occasion', h.occasion] as [string, string]] : []),
        ...(h.ribbonStyle ? [['Ribbon Style', h.ribbonStyle] as [string, string]] : []),
        ...(h.recipientName ? [['Recipient', h.recipientName] as [string, string]] : []),
