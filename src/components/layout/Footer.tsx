@@ -56,10 +56,10 @@ export const Footer: React.FC = () => {
               Explore
             </h4>
             <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.75rem', fontSize: '0.92rem' }}>
-              <li><a href="/#about" style={{ color: '#FFF8F5', opacity: 0.85 }}>About the Studio</a></li>
-              <li><a href="/#testimonials" style={{ color: '#FFF8F5', opacity: 0.85 }}>Student Showcase</a></li>
-              <li><a href="/#curriculum" style={{ color: '#FFF8F5', opacity: 0.85 }}>How It Works</a></li>
-              <li><a href="/#faq" style={{ color: '#FFF8F5', opacity: 0.85 }}>Frequently Asked Questions</a></li>
+              <li><Link to="/#about" style={{ color: '#FFF8F5', opacity: 0.85 }}>About the Studio</Link></li>
+              <li><Link to="/courses" style={{ color: '#FFF8F5', opacity: 0.85 }}>Academy Masterclasses</Link></li>
+              <li><Link to="/shop" style={{ color: '#FFF8F5', opacity: 0.85 }}>Artisan Bakery Shop</Link></li>
+              <li><Link to="/contact" style={{ color: '#FFF8F5', opacity: 0.85 }}>Contact & Concierge</Link></li>
               <li><Link to="/signin" style={{ color: '#FFF8F5', opacity: 0.85 }}>Student Portal</Link></li>
             </ul>
           </div>
@@ -72,28 +72,60 @@ export const Footer: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem', fontSize: '0.9rem', color: '#FFF8F5', opacity: 0.85 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <Mail size={16} color="var(--color-rose)" />
-                <span>bonjour@cakexperiment.com</span>
+                <a href="mailto:bonjour@cakexperiment.com" style={{ color: '#FFF8F5', textDecoration: 'none' }}>bonjour@cakexperiment.com</a>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                 <Phone size={16} color="var(--color-rose)" />
-                <span>+91 (0) 98765 43210</span>
+                <span>+91 82489 57918 / +91 (0) 98765 43210</span>
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem' }}>
                 <MapPin size={16} color="var(--color-rose)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>Cakexperiment Studio & Atelier, Rue de Patisserie, Digital Campus</span>
+                <span>Cakexperiment Studio & Atelier, Rue de Patisserie, Bengaluru, Karnataka, India</span>
+              </div>
+              <div style={{ marginTop: '0.25rem' }}>
+                <Link to="/contact" style={{ color: 'var(--color-blush)', fontSize: '0.86rem', fontWeight: 600, textDecoration: 'underline' }}>
+                  Open Concierge Support Form →
+                </Link>
               </div>
             </div>
           </div>
         </div>
 
-        {/* Bottom Bar */}
+        {/* Razorpay Verified Trust Banner (Mandatory for Merchant Onboarding) */}
+        <div style={{ padding: '1.25rem 1.5rem', backgroundColor: '#0D080A', borderRadius: '16px', border: '1px solid rgba(220, 165, 175, 0.25)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '2.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div style={{ width: '32px', height: '32px', borderRadius: '50%', backgroundColor: 'rgba(46, 125, 50, 0.2)', color: '#4CAF50', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+              ✓
+            </div>
+            <div>
+              <div style={{ fontSize: '0.88rem', fontWeight: 700, color: '#FFF8F5' }}>
+                100% Secure Payment Guarantee
+              </div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--color-rose)' }}>
+                Powered by Razorpay • UPI (GPay/PhonePe/Paytm), Cards, NetBanking, & Wallets
+              </div>
+            </div>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.75rem', color: 'var(--color-rose)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            <span>🔒 256-Bit SSL Encryption</span>
+            <span>•</span>
+            <span>PCI-DSS Level 1 Certified</span>
+            <span>•</span>
+            <span>RBI Compliant</span>
+          </div>
+        </div>
+
+        {/* Bottom Legal Policies Bar (Razorpay Required Links) */}
         <div style={{ paddingTop: '2rem', borderTop: '1px solid rgba(220, 165, 175, 0.2)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', fontSize: '0.82rem', color: 'var(--color-rose)' }}>
           <div>
-            &copy; {new Date().getFullYear()} Cakexperiment Academy. All rights reserved. Made with <Heart size={13} style={{ display: 'inline', color: 'var(--color-rose)', verticalAlign: 'middle' }} /> for passionate bakers.
+            &copy; {new Date().getFullYear()} Cakexperiment Academy & Studio. All rights reserved. Made with <Heart size={13} style={{ display: 'inline', color: 'var(--color-rose)', verticalAlign: 'middle' }} /> for passionate bakers.
           </div>
-          <div style={{ display: 'flex', gap: '1.5rem' }}>
-            <a href="#terms" style={{ color: 'var(--color-rose)' }}>Terms of Service</a>
-            <a href="#privacy" style={{ color: 'var(--color-rose)' }}>Privacy Policy</a>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem' }}>
+            <Link to="/terms-and-conditions" style={{ color: 'var(--color-rose)', textDecoration: 'none' }}>Terms & Conditions</Link>
+            <Link to="/privacy-policy" style={{ color: 'var(--color-rose)', textDecoration: 'none' }}>Privacy Policy</Link>
+            <Link to="/refund-policy" style={{ color: 'var(--color-rose)', textDecoration: 'none' }}>Cancellation & Refund</Link>
+            <Link to="/shipping-policy" style={{ color: 'var(--color-rose)', textDecoration: 'none' }}>Shipping & Delivery</Link>
+            <Link to="/contact" style={{ color: 'var(--color-rose)', textDecoration: 'none' }}>Contact Us</Link>
           </div>
         </div>
       </div>

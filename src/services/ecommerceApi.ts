@@ -254,12 +254,14 @@ export const ecommerceApi = {
     return data.addresses || [];
   },
 
-  // COD Checkout & Orders (Never cached on tracking queries so updates show fresh)
+  // Product Checkout & Orders (Never cached on tracking queries so updates show fresh)
   async createCodProductOrder(payload: {
     idempotencyKey: string;
     shippingAddress: ShippingAddress;
     deliveryMethod: DeliveryMethod;
     items: { productId: string; variantId: string; quantity: number }[];
+    paymentMethod?: 'COD' | 'RAZORPAY';
+    razorpayPaymentId?: string;
   }): Promise<ProductOrder> {
     const data = await apiMutate<{ success: boolean; order: ProductOrder }>(
       '/api/orders/product/create',
@@ -281,6 +283,8 @@ export const ecommerceApi = {
     greetingMessage?: string;
     specialRequirements?: string;
     quantity: number;
+    paymentMethod?: 'WHATSAPP_MANUAL' | 'RAZORPAY';
+    razorpayPaymentId?: string;
   }): Promise<ProductOrder> {
     const data = await apiMutate<{ success: boolean; order: ProductOrder }>(
       '/api/orders/hamper/create',

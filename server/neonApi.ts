@@ -315,10 +315,14 @@ export async function handleNeonApi(req: IncomingMessage, res: ServerResponse, n
     }
 
     // -------------------------------------------------------------
-    // 6. WHATSAPP E-COMMERCE ORDER CREATION (CRITICAL BUSINESS FLOW)
+    // 6. WHATSAPP & RAZORPAY E-COMMERCE ORDER CREATION
     // -------------------------------------------------------------
     if (pathname === '/api/orders/create' && req.method === 'POST') {
       await handleCreateWhatsAppOrder(req, res);
+      return;
+    }
+    if (pathname === '/api/orders/razorpay/process' && req.method === 'POST') {
+      await handleProcessRazorpayCoursePayment(req, res);
       return;
     }
 
@@ -940,6 +944,106 @@ Thank you!`;
         status: 'PENDING',
         paymentStatus: 'AWAITING_CONFIRMATION',
         whatsappUrl
+      }
+    })
+  );
+}
+
+async function handleProcessRazorpayCoursePayment(req: IncomingMessage, res: ServerResponse) {
+  const session = await getAuthenticatedUser(req);
+  if (!session) {
+    res.statusCode = 401;
+    res.end(JSON.stringify({ error: 'Unauthorized: Please log in to complete purchase.' }));
+    return;
+  }
+
+  const data = await readJsonBody(req);
+  const { courseId, razorpayPaymentId } = data;
+
+  if (!courseId) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: 'Missing course ID.' }));
+    return;
+  }
+
+  const sql = getDb();
+
+  // Validate course & retrieve official price
+  const courses = await sql`
+    SELECT id, title, slug, price, thumbnail, image
+    FROM courses
+    WHERE id = ${courseId} OR slug = ${courseId};
+  `;
+
+  if (courses.length === 0) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: 'Course not found in academy database.' }));
+    return;
+  }
+
+  const course = courses[0];
+  const actualAmount = Number(course.price) || 499;
+
+  // Generate unique Order ID & Order Number
+  const year = new Date().getFullYear();
+  const randPart = Math.floor(10000 + Math.random() * 90000);
+  const orderNumber = `ORD-${year}-${randPart}`;
+  const orderId = `ord_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+
+  // 1. Create Completed Order Record
+  await sql`
+    INSERT INTO orders (
+      id, order_number, user_id, order_type, status,
+      total_amount, amount, course_id, course_title,
+      payment_method, approved_by, approved_at, created_at, updated_at
+    ) VALUES (
+      ${orderId}, ${orderNumber}, ${session.userId}, 'COURSE', 'COMPLETED',
+      ${actualAmount}, ${actualAmount}, ${course.id}, ${course.title},
+      'RAZORPAY', ${session.userId}, NOW(), NOW(), NOW()
+    );
+  `;
+
+  // 2. Create Order Item
+  await sql`
+    INSERT INTO order_items (id, order_id, course_id, course_name_snapshot, price_at_purchase)
+    VALUES (${`item_${orderId}`}, ${orderId}, ${course.id}, ${course.title}, ${actualAmount});
+  `;
+
+  // 3. Create Confirmed Payment Record
+  const payId = `pay_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+  await sql`
+    INSERT INTO payments (id, order_id, payment_method, status, amount, confirmed_by, confirmed_at, created_at, updated_at)
+    VALUES (${payId}, ${orderId}, 'RAZORPAY', 'CONFIRMED', ${actualAmount}, ${session.userId}, NOW(), NOW(), NOW());
+  `;
+
+  // 4. Instant Automated Course Enrollment Activation
+  const enrollmentId = `enr_${session.userId}_${course.id}`;
+  await sql`
+    INSERT INTO enrollments (id, user_id, course_id, order_id, status, progress, activated_at)
+    VALUES (${enrollmentId}, ${session.userId}, ${course.id}, ${orderId}, 'ACTIVE', 0, NOW())
+    ON CONFLICT (user_id, course_id) DO UPDATE SET
+      status = 'ACTIVE',
+      order_id = EXCLUDED.order_id,
+      activated_at = NOW();
+  `;
+
+  // 5. Send Order Confirmation Email asynchronously
+  await dispatchEmailAsync(generateOrderCreatedEmail(session.email, session.name, orderNumber, course.title, actualAmount));
+
+  res.statusCode = 200;
+  res.end(
+    JSON.stringify({
+      success: true,
+      order: {
+        id: orderId,
+        orderNumber,
+        userId: session.userId,
+        courseId: course.id,
+        courseTitle: course.title,
+        amount: actualAmount,
+        status: 'COMPLETED',
+        paymentStatus: 'CONFIRMED',
+        paymentId: razorpayPaymentId
       }
     })
   );

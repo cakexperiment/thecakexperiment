@@ -24,6 +24,11 @@ import { About } from './pages/public/About';
 import { SignIn } from './pages/public/SignIn';
 import { SignUp } from './pages/public/SignUp';
 import { ForgotPassword } from './pages/public/ForgotPassword';
+import { TermsAndConditions } from './pages/public/TermsAndConditions';
+import { PrivacyPolicy } from './pages/public/PrivacyPolicy';
+import { RefundPolicy } from './pages/public/RefundPolicy';
+import { ShippingPolicy } from './pages/public/ShippingPolicy';
+import { Contact } from './pages/public/Contact';
 import { NotFound } from './pages/public/NotFound';
 import { ErrorBoundary } from './components/common/ErrorBoundary';
 
@@ -96,6 +101,20 @@ export const App: React.FC = () => {
             <Route path="/signin" element={<SignIn />} />
             <Route path="/signup" element={<SignUp />} />
             <Route path="/forgot-password" element={<ForgotPassword />} />
+            
+            {/* Razorpay Merchant Compliance & Policy Routes */}
+            <Route path="/terms-and-conditions" element={<TermsAndConditions />} />
+            <Route path="/terms" element={<Navigate to="/terms-and-conditions" replace />} />
+            <Route path="/privacy-policy" element={<PrivacyPolicy />} />
+            <Route path="/privacy" element={<Navigate to="/privacy-policy" replace />} />
+            <Route path="/refund-policy" element={<RefundPolicy />} />
+            <Route path="/refund" element={<Navigate to="/refund-policy" replace />} />
+            <Route path="/cancellation-policy" element={<Navigate to="/refund-policy" replace />} />
+            <Route path="/shipping-policy" element={<ShippingPolicy />} />
+            <Route path="/shipping" element={<Navigate to="/shipping-policy" replace />} />
+            <Route path="/contact" element={<Contact />} />
+            <Route path="/contact-us" element={<Navigate to="/contact" replace />} />
+
             <Route path="/dashboard" element={<Navigate to="/learn" replace />} />
             <Route path="/classroom/:courseId" element={<Navigate to="/learn" replace />} />
             

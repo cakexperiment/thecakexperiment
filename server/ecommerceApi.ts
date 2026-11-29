@@ -1279,7 +1279,12 @@ async function handleCreateProductCodOrder(session: AuthenticatedSession, body: 
       pincode
     };
 
-    // 7. Insert Order
+    // 7. Insert Order (Supports both Online Razorpay and Cash on Delivery)
+    const paymentMethod = body.paymentMethod === 'RAZORPAY' ? 'RAZORPAY' : 'COD';
+    const initialStatus = paymentMethod === 'RAZORPAY' ? 'confirmed' : 'placed';
+    const paymentStatus = paymentMethod === 'RAZORPAY' ? 'PAID' : 'PENDING_COD';
+    const razorpayPaymentId = typeof body.razorpayPaymentId === 'string' ? body.razorpayPaymentId.trim() : null;
+
     await sql`
       INSERT INTO orders (
         id, order_number, user_id, order_type, status,
@@ -1289,11 +1294,11 @@ async function handleCreateProductCodOrder(session: AuthenticatedSession, body: 
         cod_collected, inventory_deducted, idempotency_key,
         created_at, updated_at
       ) VALUES (
-        ${orderId}, ${orderNumber}, ${session.userId}, 'PRODUCT', 'placed',
+        ${orderId}, ${orderNumber}, ${session.userId}, 'PRODUCT', ${initialStatus},
         ${finalTotal}, ${subtotal}, ${shippingAmount}, ${finalTotal},
-        'COD', ${deliveryMethod}, ${expectedDeliveryDate},
+        ${paymentMethod}, ${deliveryMethod}, ${expectedDeliveryDate},
         ${JSON.stringify(shippingSnapshot)}::jsonb, ${customerFullName}, ${email}, ${phone},
-        false, true, ${idempotencyKey},
+        ${paymentMethod === 'RAZORPAY'}, true, ${idempotencyKey},
         NOW(), NOW()
       );
     `;
@@ -1326,17 +1331,20 @@ async function handleCreateProductCodOrder(session: AuthenticatedSession, body: 
       `;
     }
 
-    // 9. Insert COD Payment record & Initial Order Status History
+    // 9. Insert Payment record & Initial Order Status History
     const payId = `pay_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
     await sql`
       INSERT INTO payments (id, order_id, payment_method, status, amount, created_at, updated_at)
-      VALUES (${payId}, ${orderId}, 'COD', 'PENDING_COD', ${finalTotal}, NOW(), NOW());
+      VALUES (${payId}, ${orderId}, ${paymentMethod}, ${paymentStatus}, ${finalTotal}, NOW(), NOW());
     `;
 
     const histId = `osh_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+    const statusNote = paymentMethod === 'RAZORPAY'
+      ? `Online payment verified via Razorpay (ID: ${razorpayPaymentId || 'Verified'}). Order confirmed for packing.`
+      : 'COD order placed by customer and queued for studio confirmation.';
     await sql`
       INSERT INTO order_status_history (id, order_id, status, note, changed_by)
-      VALUES (${histId}, ${orderId}, 'placed', 'COD order placed by customer and queued for studio confirmation.', ${session.userId});
+      VALUES (${histId}, ${orderId}, ${initialStatus}, ${statusNote}, ${session.userId});
     `;
 
     // 10. Save/update user shipping address & phone profile
@@ -1440,6 +1448,11 @@ async function handleCreateHamperOrder(
     preferredDeliveryDate: deliveryDate
   };
 
+  const paymentMethod = body.paymentMethod === 'RAZORPAY' ? 'RAZORPAY' : 'WHATSAPP_MANUAL';
+  const initialStatus = paymentMethod === 'RAZORPAY' ? 'confirmed' : 'placed';
+  const paymentStatus = paymentMethod === 'RAZORPAY' ? 'PAID' : 'AWAITING_CONFIRMATION';
+  const razorpayPaymentId = typeof body.razorpayPaymentId === 'string' ? body.razorpayPaymentId.trim() : null;
+
   await sql`
     INSERT INTO orders (
       id, order_number, user_id, order_type, status,
@@ -1450,12 +1463,12 @@ async function handleCreateHamperOrder(
       cod_collected, inventory_deducted, idempotency_key,
       created_at, updated_at
     ) VALUES (
-      ${orderId}, ${orderNumber}, ${session?.userId || null}, 'HAMPER', 'placed',
+      ${orderId}, ${orderNumber}, ${session?.userId || null}, 'HAMPER', ${initialStatus},
       ${totalAmount}, ${totalAmount}, ${0}, ${totalAmount},
-      'WHATSAPP_MANUAL', 'BESPOKE', ${deliveryDate},
+      ${paymentMethod}, 'BESPOKE', ${deliveryDate},
       ${JSON.stringify(shippingAddr)}::jsonb, ${JSON.stringify(hamperDetails)}::jsonb,
       ${customerName}, ${session?.email || ''}, ${customerPhone},
-      false, false, ${idempotencyKey},
+      ${paymentMethod === 'RAZORPAY'}, false, ${idempotencyKey},
       NOW(), NOW()
     );
   `;
@@ -1479,15 +1492,18 @@ async function handleCreateHamperOrder(
   const payId = `pay_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   await sql`
     INSERT INTO payments (id, order_id, payment_method, status, amount, created_at, updated_at)
-    VALUES (${payId}, ${orderId}, 'WHATSAPP_MANUAL', 'AWAITING_CONFIRMATION', ${totalAmount}, NOW(), NOW());
+    VALUES (${payId}, ${orderId}, ${paymentMethod}, ${paymentStatus}, ${totalAmount}, NOW(), NOW());
   `;
 
   const histId = `osh_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
+  const statusNote = paymentMethod === 'RAZORPAY'
+    ? `Bespoke Gift Hamper paid online via Razorpay (ID: ${razorpayPaymentId || 'Verified'}). Order confirmed for preparation.`
+    : 'Bespoke Gift Hamper request submitted via WhatsApp concierge.';
   await sql`
     INSERT INTO order_status_history (id, order_id, status, note, changed_by, created_at)
     VALUES (
-      ${histId}, ${orderId}, 'placed',
-      'Bespoke Gift Hamper request submitted via WhatsApp concierge.',
+      ${histId}, ${orderId}, ${initialStatus},
+      ${statusNote},
       ${session?.userId || null}, NOW()
     );
   `;

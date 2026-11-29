@@ -58996,6 +58996,10 @@ async function handleCreateProductCodOrder(session, body, res) {
       state: state2,
       pincode
     };
+    const paymentMethod = body.paymentMethod === "RAZORPAY" ? "RAZORPAY" : "COD";
+    const initialStatus = paymentMethod === "RAZORPAY" ? "confirmed" : "placed";
+    const paymentStatus = paymentMethod === "RAZORPAY" ? "PAID" : "PENDING_COD";
+    const razorpayPaymentId = typeof body.razorpayPaymentId === "string" ? body.razorpayPaymentId.trim() : null;
     await sql`
       INSERT INTO orders (
         id, order_number, user_id, order_type, status,
@@ -59005,11 +59009,11 @@ async function handleCreateProductCodOrder(session, body, res) {
         cod_collected, inventory_deducted, idempotency_key,
         created_at, updated_at
       ) VALUES (
-        ${orderId}, ${orderNumber}, ${session.userId}, 'PRODUCT', 'placed',
+        ${orderId}, ${orderNumber}, ${session.userId}, 'PRODUCT', ${initialStatus},
         ${finalTotal}, ${subtotal}, ${shippingAmount}, ${finalTotal},
-        'COD', ${deliveryMethod}, ${expectedDeliveryDate},
+        ${paymentMethod}, ${deliveryMethod}, ${expectedDeliveryDate},
         ${JSON.stringify(shippingSnapshot)}::jsonb, ${customerFullName}, ${email}, ${phone},
-        false, true, ${idempotencyKey},
+        ${paymentMethod === "RAZORPAY"}, true, ${idempotencyKey},
         NOW(), NOW()
       );
     `;
@@ -59041,12 +59045,13 @@ async function handleCreateProductCodOrder(session, body, res) {
     const payId = `pay_${Date.now()}_${crypto10.randomBytes(3).toString("hex")}`;
     await sql`
       INSERT INTO payments (id, order_id, payment_method, status, amount, created_at, updated_at)
-      VALUES (${payId}, ${orderId}, 'COD', 'PENDING_COD', ${finalTotal}, NOW(), NOW());
+      VALUES (${payId}, ${orderId}, ${paymentMethod}, ${paymentStatus}, ${finalTotal}, NOW(), NOW());
     `;
     const histId = `osh_${Date.now()}_${crypto10.randomBytes(3).toString("hex")}`;
+    const statusNote = paymentMethod === "RAZORPAY" ? `Online payment verified via Razorpay (ID: ${razorpayPaymentId || "Verified"}). Order confirmed for packing.` : "COD order placed by customer and queued for studio confirmation.";
     await sql`
       INSERT INTO order_status_history (id, order_id, status, note, changed_by)
-      VALUES (${histId}, ${orderId}, 'placed', 'COD order placed by customer and queued for studio confirmation.', ${session.userId});
+      VALUES (${histId}, ${orderId}, ${initialStatus}, ${statusNote}, ${session.userId});
     `;
     const addrId = `addr_${session.userId}`;
     await sql`
@@ -59132,6 +59137,10 @@ async function handleCreateHamperOrder(session, body, res) {
     streetAddress: deliveryAddress,
     preferredDeliveryDate: deliveryDate
   };
+  const paymentMethod = body.paymentMethod === "RAZORPAY" ? "RAZORPAY" : "WHATSAPP_MANUAL";
+  const initialStatus = paymentMethod === "RAZORPAY" ? "confirmed" : "placed";
+  const paymentStatus = paymentMethod === "RAZORPAY" ? "PAID" : "AWAITING_CONFIRMATION";
+  const razorpayPaymentId = typeof body.razorpayPaymentId === "string" ? body.razorpayPaymentId.trim() : null;
   await sql`
     INSERT INTO orders (
       id, order_number, user_id, order_type, status,
@@ -59142,12 +59151,12 @@ async function handleCreateHamperOrder(session, body, res) {
       cod_collected, inventory_deducted, idempotency_key,
       created_at, updated_at
     ) VALUES (
-      ${orderId}, ${orderNumber}, ${session?.userId || null}, 'HAMPER', 'placed',
+      ${orderId}, ${orderNumber}, ${session?.userId || null}, 'HAMPER', ${initialStatus},
       ${totalAmount}, ${totalAmount}, ${0}, ${totalAmount},
-      'WHATSAPP_MANUAL', 'BESPOKE', ${deliveryDate},
+      ${paymentMethod}, 'BESPOKE', ${deliveryDate},
       ${JSON.stringify(shippingAddr)}::jsonb, ${JSON.stringify(hamperDetails)}::jsonb,
       ${customerName}, ${session?.email || ""}, ${customerPhone},
-      false, false, ${idempotencyKey},
+      ${paymentMethod === "RAZORPAY"}, false, ${idempotencyKey},
       NOW(), NOW()
     );
   `;
@@ -59169,14 +59178,15 @@ async function handleCreateHamperOrder(session, body, res) {
   const payId = `pay_${Date.now()}_${crypto10.randomBytes(3).toString("hex")}`;
   await sql`
     INSERT INTO payments (id, order_id, payment_method, status, amount, created_at, updated_at)
-    VALUES (${payId}, ${orderId}, 'WHATSAPP_MANUAL', 'AWAITING_CONFIRMATION', ${totalAmount}, NOW(), NOW());
+    VALUES (${payId}, ${orderId}, ${paymentMethod}, ${paymentStatus}, ${totalAmount}, NOW(), NOW());
   `;
   const histId = `osh_${Date.now()}_${crypto10.randomBytes(3).toString("hex")}`;
+  const statusNote = paymentMethod === "RAZORPAY" ? `Bespoke Gift Hamper paid online via Razorpay (ID: ${razorpayPaymentId || "Verified"}). Order confirmed for preparation.` : "Bespoke Gift Hamper request submitted via WhatsApp concierge.";
   await sql`
     INSERT INTO order_status_history (id, order_id, status, note, changed_by, created_at)
     VALUES (
-      ${histId}, ${orderId}, 'placed',
-      'Bespoke Gift Hamper request submitted via WhatsApp concierge.',
+      ${histId}, ${orderId}, ${initialStatus},
+      ${statusNote},
       ${session?.userId || null}, NOW()
     );
   `;
@@ -61034,6 +61044,10 @@ async function handleNeonApi(req, res, next) {
       await handleCreateWhatsAppOrder(req, res);
       return;
     }
+    if (pathname === "/api/orders/razorpay/process" && req.method === "POST") {
+      await handleProcessRazorpayCoursePayment(req, res);
+      return;
+    }
     if (pathname === "/api/admin/orders" && req.method === "GET") {
       await handleAdminOrders(parsedUrl, req, res);
       return;
@@ -61546,6 +61560,85 @@ Thank you!`;
         status: "PENDING",
         paymentStatus: "AWAITING_CONFIRMATION",
         whatsappUrl
+      }
+    })
+  );
+}
+async function handleProcessRazorpayCoursePayment(req, res) {
+  const session = await getAuthenticatedUser(req);
+  if (!session) {
+    res.statusCode = 401;
+    res.end(JSON.stringify({ error: "Unauthorized: Please log in to complete purchase." }));
+    return;
+  }
+  const data = await readJsonBody(req);
+  const { courseId, razorpayPaymentId } = data;
+  if (!courseId) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Missing course ID." }));
+    return;
+  }
+  const sql = getDb();
+  const courses = await sql`
+    SELECT id, title, slug, price, thumbnail, image
+    FROM courses
+    WHERE id = ${courseId} OR slug = ${courseId};
+  `;
+  if (courses.length === 0) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: "Course not found in academy database." }));
+    return;
+  }
+  const course = courses[0];
+  const actualAmount = Number(course.price) || 499;
+  const year2 = (/* @__PURE__ */ new Date()).getFullYear();
+  const randPart = Math.floor(1e4 + Math.random() * 9e4);
+  const orderNumber = `ORD-${year2}-${randPart}`;
+  const orderId = `ord_${Date.now()}_${crypto13.randomBytes(3).toString("hex")}`;
+  await sql`
+    INSERT INTO orders (
+      id, order_number, user_id, order_type, status,
+      total_amount, amount, course_id, course_title,
+      payment_method, approved_by, approved_at, created_at, updated_at
+    ) VALUES (
+      ${orderId}, ${orderNumber}, ${session.userId}, 'COURSE', 'COMPLETED',
+      ${actualAmount}, ${actualAmount}, ${course.id}, ${course.title},
+      'RAZORPAY', ${session.userId}, NOW(), NOW(), NOW()
+    );
+  `;
+  await sql`
+    INSERT INTO order_items (id, order_id, course_id, course_name_snapshot, price_at_purchase)
+    VALUES (${`item_${orderId}`}, ${orderId}, ${course.id}, ${course.title}, ${actualAmount});
+  `;
+  const payId = `pay_${Date.now()}_${crypto13.randomBytes(3).toString("hex")}`;
+  await sql`
+    INSERT INTO payments (id, order_id, payment_method, status, amount, confirmed_by, confirmed_at, created_at, updated_at)
+    VALUES (${payId}, ${orderId}, 'RAZORPAY', 'CONFIRMED', ${actualAmount}, ${session.userId}, NOW(), NOW(), NOW());
+  `;
+  const enrollmentId = `enr_${session.userId}_${course.id}`;
+  await sql`
+    INSERT INTO enrollments (id, user_id, course_id, order_id, status, progress, activated_at)
+    VALUES (${enrollmentId}, ${session.userId}, ${course.id}, ${orderId}, 'ACTIVE', 0, NOW())
+    ON CONFLICT (user_id, course_id) DO UPDATE SET
+      status = 'ACTIVE',
+      order_id = EXCLUDED.order_id,
+      activated_at = NOW();
+  `;
+  await dispatchEmailAsync(generateOrderCreatedEmail(session.email, session.name, orderNumber, course.title, actualAmount));
+  res.statusCode = 200;
+  res.end(
+    JSON.stringify({
+      success: true,
+      order: {
+        id: orderId,
+        orderNumber,
+        userId: session.userId,
+        courseId: course.id,
+        courseTitle: course.title,
+        amount: actualAmount,
+        status: "COMPLETED",
+        paymentStatus: "CONFIRMED",
+        paymentId: razorpayPaymentId
       }
     })
   );

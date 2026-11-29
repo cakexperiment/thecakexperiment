@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ecommerceApi } from '../../services/ecommerceApi';
+import { razorpayService } from '../../services/razorpayService';
 import { useAuth } from '../../context/AuthContext';
 import type { ProductOrder } from '../../types';
 import {
@@ -23,7 +24,9 @@ import {
   ArrowRight,
   ExternalLink,
   Copy,
-  ChevronLeft
+  ChevronLeft,
+  CreditCard,
+  Sparkles
 } from 'lucide-react';
 
 export const GiftHampers: React.FC = () => {
@@ -50,6 +53,8 @@ export const GiftHampers: React.FC = () => {
   // UI State
   const [errors, setErrors] = useState<{ [key: string]: string }>({});
   const [modalOpen, setModalOpen] = useState(false);
+  const [paidOnline, setPaidOnline] = useState(false);
+  const [razorpayPaymentId, setRazorpayPaymentId] = useState('');
   const [generatedWhatsAppUrl, setGeneratedWhatsAppUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -120,6 +125,87 @@ export const GiftHampers: React.FC = () => {
       `------------------------\n` +
       `_Hello Chef Anisha! I have selected my gift hamper requirements on your website and would like to place my order._`
     );
+  };
+
+  // AUTOMATIC RAZORPAY ONLINE ORDER FOR GIFT HAMPERS
+  const handlePayOnlineRazorpay = async () => {
+    if (!isAuthenticated) {
+      navigate('/signin', {
+        state: {
+          from: '/gift-hampers',
+          message: 'Please sign in to order your gift hamper.'
+        }
+      });
+      return;
+    }
+
+    if (!validateForm()) {
+      const firstErrorKey = Object.keys(errors)[0];
+      if (firstErrorKey) {
+        const el = document.getElementById(firstErrorKey);
+        el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+      return;
+    }
+
+    setSubmitError(null);
+    setSubmitting(true);
+
+    if (!idempotencyKeyRef.current) {
+      idempotencyKeyRef.current = `hmp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    try {
+      await razorpayService.openCheckout({
+        amount: totalPrice,
+        name: `Cakexperiment Atelier - ${hamper.name}`,
+        description: `Bespoke Hamper (${quantity} Box${quantity > 1 ? 'es' : ''}) • ${selectedOccasion}`,
+        orderType: 'HAMPER',
+        prefill: {
+          name: customerName.trim(),
+          contact: customerPhone.replace(/[^0-9]/g, '').replace(/^91(?=\d{10}$)/, '')
+        },
+        onSuccess: async (rzpRes) => {
+          try {
+            const orderResult = await ecommerceApi.createHamperOrder({
+              idempotencyKey: idempotencyKeyRef.current,
+              customerName: customerName.trim(),
+              customerPhone: customerPhone.trim(),
+              deliveryDate: deliveryDate.trim() || 'Earliest Available Batch',
+              deliveryAddress: deliveryAddress.trim(),
+              occasion: selectedOccasion,
+              ribbonStyle: selectedRibbon,
+              recipientName: recipientName.trim() || undefined,
+              greetingMessage: greetingMessage.trim() || undefined,
+              specialRequirements: specialRequirements.trim() || undefined,
+              quantity,
+              paymentMethod: 'RAZORPAY',
+              razorpayPaymentId: rzpRes.razorpay_payment_id
+            });
+
+            setCreatedOrder(orderResult);
+            setPaidOnline(true);
+            setRazorpayPaymentId(rzpRes.razorpay_payment_id);
+            idempotencyKeyRef.current = '';
+            setModalOpen(true);
+          } catch (err: any) {
+            setSubmitError(err.message || 'Payment confirmed, but order recording encountered an issue. Our concierge will follow up.');
+          } finally {
+            setSubmitting(false);
+          }
+        },
+        onFailure: (err) => {
+          setSubmitError(err?.message || 'Online payment transaction was declined or cancelled.');
+          setSubmitting(false);
+        },
+        onDismiss: () => {
+          setSubmitting(false);
+        }
+      });
+    } catch (err: any) {
+      setSubmitError(err.message || 'Could not launch payment gateway.');
+      setSubmitting(false);
+    }
   };
 
   const handleContinueToWhatsApp = async () => {
@@ -801,45 +887,85 @@ export const GiftHampers: React.FC = () => {
                 </div>
               )}
 
-              {/* MAIN WHATSAPP CTA BUTTON */}
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={handleContinueToWhatsApp}
-                style={{
-                  width: '100%',
-                  padding: '1.05rem 1.5rem',
-                  borderRadius: '14px',
-                  backgroundColor: submitting ? '#58D68D' : '#25D366',
-                  color: '#FFFFFF',
-                  border: 'none',
-                  fontWeight: 700,
-                  fontSize: '1.05rem',
-                  cursor: submitting ? 'not-allowed' : 'pointer',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.65rem',
-                  boxShadow: '0 8px 24px rgba(37, 211, 102, 0.35)',
-                  transition: 'all 0.25s ease',
-                  letterSpacing: '0.02em'
-                }}
-                onMouseEnter={e => {
-                  if (!submitting) {
-                    e.currentTarget.style.backgroundColor = '#1EBE5D';
-                    e.currentTarget.style.transform = 'translateY(-2px)';
-                  }
-                }}
-                onMouseLeave={e => {
-                  e.currentTarget.style.backgroundColor = submitting ? '#58D68D' : '#25D366';
-                  e.currentTarget.style.transform = 'translateY(0)';
-                }}
-              >
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.699c.96.523 1.761.8 2.796.8 3.181 0 5.768-2.587 5.768-5.766.001-3.182-2.585-5.786-5.768-5.786zm0 10.359c-.89 0-1.636-.244-2.434-.693l-.427-.24-1.579.414.421-1.54-.271-.433c-.512-.816-.782-1.488-.781-2.541.001-2.529 2.059-4.587 4.589-4.587 2.531 0 4.59 2.058 4.59 4.588-.001 2.53-2.058 4.589-4.589 4.589zm3.018-3.447c-.166-.083-.981-.484-1.133-.539-.152-.055-.262-.083-.373.083-.11.166-.428.539-.525.65-.097.11-.193.125-.359.042-.166-.083-.701-.258-1.335-.824-.493-.44-.826-.984-.923-1.15-.097-.166-.01-.256.073-.338.075-.074.166-.193.249-.29.083-.097.11-.166.166-.276.055-.11.028-.207-.014-.29-.042-.083-.373-.898-.511-1.23-.135-.323-.272-.279-.373-.284-.097-.005-.207-.006-.318-.006s-.29.041-.442.207c-.152.166-.58.567-.58 1.383 0 .816.594 1.605.677 1.715.083.11 1.169 1.785 2.832 2.502.396.171.705.273.946.35.398.126.76.108 1.047.065.32-.048.981-.401 1.119-.788.138-.387.138-.719.097-.788-.041-.07-.152-.11-.318-.193z" />
-                </svg>
-                <span>{submitting ? 'Saving Order & Opening WhatsApp...' : 'Continue to WhatsApp'}</span>
-              </button>
+              {/* ACTION BUTTONS: RAZORPAY ONLINE & WHATSAPP CONCIERGE */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+                {/* PRIMARY ONLINE PAYMENT BUTTON */}
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handlePayOnlineRazorpay}
+                  style={{
+                    width: '100%',
+                    padding: '1.05rem 1.5rem',
+                    borderRadius: '14px',
+                    backgroundColor: 'var(--color-berry)',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    fontWeight: 700,
+                    fontSize: '1.05rem',
+                    cursor: submitting ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.65rem',
+                    boxShadow: '0 8px 24px rgba(169, 87, 104, 0.35)',
+                    transition: 'all 0.25s ease',
+                    letterSpacing: '0.02em'
+                  }}
+                  onMouseEnter={e => {
+                    if (!submitting) {
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                    }
+                  }}
+                  onMouseLeave={e => {
+                    e.currentTarget.style.transform = 'translateY(0)';
+                  }}
+                >
+                  <CreditCard size={20} />
+                  <span>{submitting ? 'Connecting...' : `Pay Online via Razorpay — ₹${totalPrice.toLocaleString('en-IN')}`}</span>
+                </button>
+
+                <div style={{ textAlign: 'center', fontSize: '0.78rem', color: '#7E696E', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.35rem' }}>
+                  <span>Instant confirmation • UPI, Cards, NetBanking</span>
+                </div>
+
+                {/* DIVIDER */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', margin: '0.2rem 0' }}>
+                  <div style={{ flex: 1, height: '1px', backgroundColor: '#F0D9DE' }} />
+                  <span style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: '#8A7378', fontWeight: 600 }}>
+                    Or Inquire via WhatsApp
+                  </span>
+                  <div style={{ flex: 1, height: '1px', backgroundColor: '#F0D9DE' }} />
+                </div>
+
+                {/* SECONDARY WHATSAPP CTA BUTTON */}
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleContinueToWhatsApp}
+                  style={{
+                    width: '100%',
+                    padding: '0.85rem 1.2rem',
+                    borderRadius: '12px',
+                    backgroundColor: '#F0FDF4',
+                    border: '1.5px solid #86EFAC',
+                    color: '#15803D',
+                    fontWeight: 600,
+                    fontSize: '0.94rem',
+                    cursor: submitting ? 'not-allowed' : 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.55rem',
+                    transition: 'all 0.2s ease'
+                  }}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12.031 6.172c-3.181 0-5.767 2.586-5.768 5.766-.001 1.298.38 2.27 1.019 3.287l-.711 2.598 2.664-.699c.96.523 1.761.8 2.796.8 3.181 0 5.768-2.587 5.768-5.766.001-3.182-2.585-5.786-5.768-5.786zm0 10.359c-.89 0-1.636-.244-2.434-.693l-.427-.24-1.579.414.421-1.54-.271-.433c-.512-.816-.782-1.488-.781-2.541.001-2.529 2.059-4.587 4.589-4.587 2.531 0 4.59 2.058 4.59 4.588-.001 2.53-2.058 4.589-4.589 4.589zm3.018-3.447c-.166-.083-.981-.484-1.133-.539-.152-.055-.262-.083-.373.083-.11.166-.428.539-.525.65-.097.11-.193.125-.359.042-.166-.083-.701-.258-1.335-.824-.493-.44-.826-.984-.923-1.15-.097-.166-.01-.256.073-.338.075-.074.166-.193.249-.29.083-.097.11-.166.166-.276.055-.11.028-.207-.014-.29-.042-.083-.373-.898-.511-1.23-.135-.323-.272-.279-.373-.284-.097-.005-.207-.006-.318-.006s-.29.041-.442.207c-.152.166-.58.567-.58 1.383 0 .816.594 1.605.677 1.715.083.11 1.169 1.785 2.832 2.502.396.171.705.273.946.35.398.126.76.108 1.047.065.32-.048.981-.401 1.119-.788.138-.387.138-.719.097-.788-.041-.07-.152-.11-.318-.193z" />
+                  </svg>
+                  <span>{submitting ? 'Connecting...' : 'Inquire & Book via WhatsApp Concierge'}</span>
+                </button>
+              </div>
 
               {/* Concierge & Quality Trust Signals */}
               <div style={{ marginTop: '1.5rem', display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.8rem', color: '#7E696E' }}>
@@ -896,8 +1022,8 @@ export const GiftHampers: React.FC = () => {
                   width: '60px',
                   height: '60px',
                   borderRadius: '50%',
-                  backgroundColor: '#E8F9EE',
-                  color: '#25D366',
+                  backgroundColor: paidOnline ? '#E8F5E9' : '#E8F9EE',
+                  color: paidOnline ? '#2E7D32' : '#25D366',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -907,10 +1033,12 @@ export const GiftHampers: React.FC = () => {
                 <Check size={32} />
               </div>
               <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: '1.6rem', color: 'var(--color-plum)', margin: '0 0 0.5rem 0' }}>
-                Order Recorded &amp; Ready!
+                {paidOnline ? 'Payment Confirmed & Hamper Booked!' : 'Order Recorded & Ready!'}
               </h3>
               <p style={{ fontSize: '0.92rem', color: '#6B575B', margin: 0, lineHeight: 1.6 }}>
-                Your hamper order has been saved to our studio system. Continue on WhatsApp to confirm with Chef Anisha or track live progress below.
+                {paidOnline
+                  ? 'Your bespoke gift hamper is booked and confirmed in our studio atelier. Our pastry artisans will craft, package, and hand-tie your luxury keepsake box.'
+                  : 'Your hamper order has been saved to our studio system. Continue on WhatsApp to confirm with Chef Anisha or track live progress below.'}
               </p>
             </div>
 
@@ -931,6 +1059,11 @@ export const GiftHampers: React.FC = () => {
                   Order ID: #{createdOrder.orderNumber}
                 </div>
               )}
+              {paidOnline && razorpayPaymentId && (
+                <div style={{ fontSize: '0.78rem', color: 'var(--color-berry)', fontWeight: 600, marginBottom: '0.35rem', fontFamily: 'monospace' }}>
+                  Razorpay Ref: {razorpayPaymentId}
+                </div>
+              )}
               <div style={{ fontWeight: 700, marginBottom: '0.3rem', color: 'var(--color-berry)' }}>
                 {hamper.name} ({quantity} {quantity > 1 ? 'Boxes' : 'Box'}) — ₹{totalPrice.toLocaleString('en-IN')}
               </div>
@@ -942,27 +1075,29 @@ export const GiftHampers: React.FC = () => {
 
             {/* Actions */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <a
-                href={generatedWhatsAppUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.6rem',
-                  padding: '0.95rem 1.2rem',
-                  borderRadius: '12px',
-                  backgroundColor: '#25D366',
-                  color: '#FFF',
-                  fontWeight: 700,
-                  fontSize: '1rem',
-                  textDecoration: 'none',
-                  boxShadow: '0 6px 20px rgba(37, 211, 102, 0.3)'
-                }}
-              >
-                <ExternalLink size={18} /> Open WhatsApp Chat
-              </a>
+              {!paidOnline && (
+                <a
+                  href={generatedWhatsAppUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.6rem',
+                    padding: '0.95rem 1.2rem',
+                    borderRadius: '12px',
+                    backgroundColor: '#25D366',
+                    color: '#FFF',
+                    fontWeight: 700,
+                    fontSize: '1rem',
+                    textDecoration: 'none',
+                    boxShadow: '0 6px 20px rgba(37, 211, 102, 0.3)'
+                  }}
+                >
+                  <ExternalLink size={18} /> Open WhatsApp Chat
+                </a>
+              )}
 
               {createdOrder && (
                 <Link
@@ -974,37 +1109,40 @@ export const GiftHampers: React.FC = () => {
                     gap: '0.5rem',
                     padding: '0.88rem 1.2rem',
                     borderRadius: '12px',
-                    backgroundColor: 'var(--color-plum)',
+                    backgroundColor: paidOnline ? 'var(--color-berry)' : 'var(--color-plum)',
                     color: '#FFF',
                     fontWeight: 600,
                     fontSize: '0.94rem',
-                    textDecoration: 'none'
+                    textDecoration: 'none',
+                    boxShadow: paidOnline ? '0 6px 20px rgba(169, 87, 104, 0.3)' : undefined
                   }}
                 >
                   Track Gift Hamper Order <ArrowRight size={16} />
                 </Link>
               )}
 
-              <button
-                type="button"
-                onClick={handleCopyMessage}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.5rem',
-                  padding: '0.85rem 1.2rem',
-                  borderRadius: '12px',
-                  backgroundColor: '#FFF',
-                  color: 'var(--color-plum)',
-                  border: '1px solid #D5C2C6',
-                  fontWeight: 600,
-                  fontSize: '0.92rem',
-                  cursor: 'pointer'
-                }}
-              >
-                <Copy size={16} /> {copied ? 'Message Copied to Clipboard!' : 'Copy Order Text'}
-              </button>
+              {!paidOnline && (
+                <button
+                  type="button"
+                  onClick={handleCopyMessage}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.5rem',
+                    padding: '0.85rem 1.2rem',
+                    borderRadius: '12px',
+                    backgroundColor: '#FFF',
+                    color: 'var(--color-plum)',
+                    border: '1px solid #D5C2C6',
+                    fontWeight: 600,
+                    fontSize: '0.92rem',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <Copy size={16} /> {copied ? 'Message Copied to Clipboard!' : 'Copy Order Text'}
+                </button>
+              )}
 
               <button
                 type="button"
@@ -1018,7 +1156,7 @@ export const GiftHampers: React.FC = () => {
                   padding: '0.5rem'
                 }}
               >
-                Close & Return
+                Close &amp; Return to Studio
               </button>
             </div>
           </div>

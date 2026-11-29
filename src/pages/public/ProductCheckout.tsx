@@ -9,11 +9,14 @@ import {
   ShieldCheck,
   AlertCircle,
   CheckCircle2,
-  Package
+  Package,
+  CreditCard,
+  Sparkles
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useShopStore } from '../../store/useShopStore';
 import { ecommerceApi } from '../../services/ecommerceApi';
+import { razorpayService } from '../../services/razorpayService';
 import type { DeliveryMethod, ShippingAddress } from '../../types';
 
 const INDIAN_STATES = [
@@ -48,6 +51,7 @@ export const ProductCheckout: React.FC = () => {
 
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [deliveryMethod, setDeliveryMethod] = useState<DeliveryMethod>('STANDARD');
+  const [paymentMode, setPaymentMode] = useState<'RAZORPAY' | 'COD'>('RAZORPAY');
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -166,6 +170,71 @@ export const ProductCheckout: React.FC = () => {
       if (validateStep0()) setStep(1);
     } else if (step === 1) {
       setStep(2);
+    }
+  };
+
+  const handlePayWithRazorpay = async () => {
+    if (submitting) return;
+    if (!validateStep0()) {
+      setStep(0);
+      return;
+    }
+
+    setSubmitting(true);
+    setSubmitError(null);
+
+    const firstItemName = cartItems[0]?.product?.name || 'Studio Order';
+    const desc = cartItems.length > 1
+      ? `${firstItemName} + ${cartItems.length - 1} more items`
+      : firstItemName;
+
+    try {
+      await razorpayService.openCheckout({
+        amount: finalTotal,
+        name: `Cakexperiment Atelier - ${desc}`,
+        description: `Order delivery to ${form.city}, ${form.state}`,
+        orderType: 'PRODUCT',
+        prefill: {
+          name: `${form.firstName} ${form.lastName}`.trim(),
+          email: form.email,
+          contact: form.phone.replace(/[^0-9]/g, '').replace(/^91(?=\d{10}$)/, '')
+        },
+        onSuccess: async (rzpRes) => {
+          try {
+            const order = await ecommerceApi.createCodProductOrder({
+              idempotencyKey: idempotencyKeyRef.current,
+              shippingAddress: {
+                ...form,
+                phone: form.phone.replace(/[^0-9]/g, '').replace(/^91(?=\d{10}$)/, '')
+              },
+              deliveryMethod,
+              items: cartItems.map(ci => ({
+                productId: ci.productId,
+                variantId: ci.variantId || '',
+                quantity: ci.quantity
+              })),
+              paymentMethod: 'RAZORPAY',
+              razorpayPaymentId: rzpRes.razorpay_payment_id
+            });
+
+            await clearCart();
+            navigate(`/order-confirmed/${order.orderNumber}`, { state: { order }, replace: true });
+          } catch (err: any) {
+            setSubmitError(err.message || 'Payment was successful but error occurred creating order. Our team will contact you.');
+            setSubmitting(false);
+          }
+        },
+        onFailure: (err) => {
+          setSubmitError(err?.message || 'Online payment transaction was cancelled or declined.');
+          setSubmitting(false);
+        },
+        onDismiss: () => {
+          setSubmitting(false);
+        }
+      });
+    } catch (err: any) {
+      setSubmitError(err.message || 'Unable to start online payment.');
+      setSubmitting(false);
     }
   };
 
@@ -538,27 +607,102 @@ export const ProductCheckout: React.FC = () => {
               </div>
             )}
 
-            {/* STEP 2: CASH ON DELIVERY CONFIRMATION */}
+            {/* STEP 2: PAYMENT METHOD & CONFIRMATION */}
             {step === 2 && (
               <div>
                 <h2 style={{ fontSize: '1.4rem', color: 'var(--color-plum)', marginBottom: '0.35rem' }}>
-                  Cash on Delivery (COD) Confirmation
+                  Select Payment Method
                 </h2>
                 <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', marginBottom: '1.5rem' }}>
-                  Review your shipping details and confirm your Cash on Delivery order. No online prepayment is required today.
+                  Choose your preferred payment method. Online payments are processed instantly via Razorpay.
                 </p>
 
-                <div style={{ backgroundColor: '#F1F8E9', border: '1.5px solid #A5D6A7', borderRadius: '16px', padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', gap: '0.9rem', alignItems: 'flex-start' }}>
-                  <Banknote size={26} color="#2E7D32" style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <div>
-                    <div style={{ fontWeight: 700, color: '#1B5E20', fontSize: '1rem', marginBottom: '0.25rem' }}>
-                      Pay Cash or UPI on Delivery — ₹{finalTotal.toLocaleString('en-IN')}
+                {/* Payment Option Selector */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
+                  {/* OPTION 1: Razorpay Online */}
+                  <div
+                    onClick={() => setPaymentMode('RAZORPAY')}
+                    style={{
+                      border: paymentMode === 'RAZORPAY' ? '2px solid var(--color-berry)' : '1px solid var(--border-subtle)',
+                      backgroundColor: paymentMode === 'RAZORPAY' ? 'var(--color-blush)' : '#FFFFFF',
+                      borderRadius: '16px',
+                      padding: '1.25rem',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease',
+                      position: 'relative'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                        <CreditCard size={22} color="var(--color-berry)" />
+                        <span style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--color-plum)' }}>
+                          Razorpay Online
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, backgroundColor: 'var(--color-berry)', color: '#FFF', padding: '0.2rem 0.5rem', borderRadius: '6px' }}>
+                        FAST &amp; SECURE
+                      </span>
                     </div>
-                    <div style={{ fontSize: '0.86rem', color: '#2E7D32', lineHeight: 1.5 }}>
-                      You will pay ₹{finalTotal.toLocaleString('en-IN')} directly when your physical order arrives at your doorstep. Our team will craft, pack, and dispatch your order immediately after confirmation.
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.4 }}>
+                      UPI (GPay, PhonePe, Paytm), Credit/Debit Cards, and NetBanking.
+                    </p>
+                  </div>
+
+                  {/* OPTION 2: Cash on Delivery */}
+                  <div
+                    onClick={() => setPaymentMode('COD')}
+                    style={{
+                      border: paymentMode === 'COD' ? '2px solid #2E7D32' : '1px solid var(--border-subtle)',
+                      backgroundColor: paymentMode === 'COD' ? '#F1F8E9' : '#FFFFFF',
+                      borderRadius: '16px',
+                      padding: '1.25rem',
+                      cursor: 'pointer',
+                      transition: 'all 0.2s ease'
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '0.6rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                        <Banknote size={22} color="#2E7D32" />
+                        <span style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--color-plum)' }}>
+                          Cash on Delivery
+                        </span>
+                      </div>
+                      <span style={{ fontSize: '0.72rem', fontWeight: 700, backgroundColor: '#E8F5E9', color: '#2E7D32', padding: '0.2rem 0.5rem', borderRadius: '6px' }}>
+                        PAY AT DOOR
+                      </span>
                     </div>
+                    <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0, lineHeight: 1.4 }}>
+                      Pay via cash or UPI scan when your parcel arrives at your doorstep.
+                    </p>
                   </div>
                 </div>
+
+                {/* Selected Method Details Box */}
+                {paymentMode === 'RAZORPAY' ? (
+                  <div style={{ backgroundColor: '#FDF2F4', border: '1.5px solid #F8BBD0', borderRadius: '16px', padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', gap: '0.9rem', alignItems: 'flex-start' }}>
+                    <Sparkles size={24} color="var(--color-berry)" style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <div>
+                      <div style={{ fontWeight: 700, color: 'var(--color-plum)', fontSize: '0.96rem', marginBottom: '0.25rem' }}>
+                        Instant Payment Confirmation — ₹{finalTotal.toLocaleString('en-IN')}
+                      </div>
+                      <div style={{ fontSize: '0.84rem', color: '#6A3E48', lineHeight: 1.5 }}>
+                        Your payment is secured with 256-bit bank-grade encryption via Razorpay. Your order will be immediately confirmed and scheduled for artisanal preparation.
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ backgroundColor: '#F1F8E9', border: '1.5px solid #A5D6A7', borderRadius: '16px', padding: '1.25rem', marginBottom: '1.5rem', display: 'flex', gap: '0.9rem', alignItems: 'flex-start' }}>
+                    <Banknote size={24} color="#2E7D32" style={{ flexShrink: 0, marginTop: '2px' }} />
+                    <div>
+                      <div style={{ fontWeight: 700, color: '#1B5E20', fontSize: '0.96rem', marginBottom: '0.25rem' }}>
+                        Pay Cash or UPI on Delivery — ₹{finalTotal.toLocaleString('en-IN')}
+                      </div>
+                      <div style={{ fontSize: '0.84rem', color: '#2E7D32', lineHeight: 1.5 }}>
+                        You will pay ₹{finalTotal.toLocaleString('en-IN')} directly when your physical order arrives at your doorstep.
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 {/* Review Summary Box */}
                 <div style={{ backgroundColor: 'var(--color-cream)', borderRadius: '14px', padding: '1.2rem', border: '1px solid var(--border-subtle)', fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.75rem' }}>
@@ -572,23 +716,44 @@ export const ProductCheckout: React.FC = () => {
                     <ChevronLeft size={16} /> Back
                   </button>
 
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={handleConfirmCodOrder}
-                    className="btn btn-primary btn-lg"
-                    style={{
-                      backgroundColor: '#2E7D32',
-                      borderColor: '#2E7D32',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.9rem 2rem'
-                    }}
-                  >
-                    <ShieldCheck size={19} />
-                    <span>{submitting ? 'Placing COD Order...' : 'Confirm COD Order'}</span>
-                  </button>
+                  {paymentMode === 'RAZORPAY' ? (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handlePayWithRazorpay}
+                      className="btn btn-primary btn-lg"
+                      style={{
+                        backgroundColor: 'var(--color-berry)',
+                        borderColor: 'var(--color-berry)',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.55rem',
+                        padding: '0.9rem 2.2rem',
+                        boxShadow: '0 8px 24px rgba(169, 87, 104, 0.35)'
+                      }}
+                    >
+                      <CreditCard size={19} />
+                      <span>{submitting ? 'Connecting...' : `Pay Now via Razorpay — ₹${finalTotal.toLocaleString('en-IN')}`}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={handleConfirmCodOrder}
+                      className="btn btn-primary btn-lg"
+                      style={{
+                        backgroundColor: '#2E7D32',
+                        borderColor: '#2E7D32',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.9rem 2rem'
+                      }}
+                    >
+                      <ShieldCheck size={19} />
+                      <span>{submitting ? 'Placing COD Order...' : 'Confirm COD Order'}</span>
+                    </button>
+                  )}
                 </div>
               </div>
             )}
@@ -635,7 +800,7 @@ export const ProductCheckout: React.FC = () => {
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '0.65rem', borderTop: '1px solid var(--border-subtle)', fontSize: '1.15rem', fontWeight: 800, color: 'var(--color-plum)' }}>
-                <span>Total (COD)</span>
+                <span>Total</span>
                 <span>₹{finalTotal.toLocaleString('en-IN')}</span>
               </div>
             </div>
