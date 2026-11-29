@@ -500,7 +500,7 @@ export const AdminVideos: React.FC = () => {
         </div>
 
         {/* Global actions: View switcher & Expand/Collapse */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem', maxWidth: '100%' }}>
           <div
             style={{
               display: 'inline-flex',
