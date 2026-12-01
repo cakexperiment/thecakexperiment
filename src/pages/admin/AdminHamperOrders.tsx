@@ -39,33 +39,32 @@ export const AdminHamperOrders: React.FC<AdminHamperOrdersProps> = ({ onBackToPr
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
       {/* Panel Header */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.2rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+        <div style={{ flex: '1 1 320px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.2rem', flexWrap: 'wrap' }}>
             <Gift size={24} color="var(--color-berry)" />
             <h1 style={{ fontSize: '1.8rem', color: 'var(--color-plum)', fontWeight: 600, margin: 0 }}>
               Gift Hamper Orders
             </h1>
+            <span style={{ fontSize: '0.72rem', color: '#8F2940', backgroundColor: '#FCE8EC', border: '1px solid #F3C4CE', padding: '0.25rem 0.75rem', borderRadius: '999px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Bespoke WhatsApp Hamper Division
+            </span>
           </div>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
             Custom bespoke Gift Hamper requests submitted via the Gift Hampers WhatsApp concierge. Status changes sync live to customer tracking pages.
           </p>
         </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-          <span style={{ fontSize: '0.76rem', color: '#8F2940', backgroundColor: '#FCE8EC', border: '1px solid #F3C4CE', padding: '0.35rem 0.9rem', borderRadius: '999px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-            Bespoke WhatsApp Hamper Division
-          </span>
-          {onBackToProductOrders && (
-            <button
-              type="button"
-              onClick={onBackToProductOrders}
-              className="btn btn-secondary btn-sm"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
-            >
-              <Package size={15} /> Physical Product Orders
-            </button>
-          )}
-        </div>
+
+        {onBackToProductOrders && (
+          <button
+            type="button"
+            onClick={onBackToProductOrders}
+            className="btn btn-primary btn-sm"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1.1rem', flexShrink: 0 }}
+          >
+            <Package size={16} /> Physical Product Orders
+          </button>
+        )}
       </div>
 
       {actionSuccessMsg && (
