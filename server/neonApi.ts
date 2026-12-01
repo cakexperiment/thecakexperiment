@@ -958,12 +958,26 @@ async function handleProcessRazorpayCoursePayment(req: IncomingMessage, res: Ser
   }
 
   const data = await readJsonBody(req);
-  const { courseId, razorpayPaymentId } = data;
+  const { courseId, razorpayPaymentId, razorpayOrderId, razorpaySignature } = data;
 
   if (!courseId) {
     res.statusCode = 400;
     res.end(JSON.stringify({ error: 'Missing course ID.' }));
     return;
+  }
+
+  // Verify Razorpay HMAC-SHA256 signature if RAZORPAY_KEY_SECRET and order/signature are provided
+  const rzpSecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  if (rzpSecret && razorpayOrderId && razorpaySignature && razorpayPaymentId) {
+    const expectedSig = crypto
+      .createHmac('sha256', rzpSecret)
+      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+      .digest('hex');
+    if (expectedSig !== razorpaySignature) {
+      res.statusCode = 400;
+      res.end(JSON.stringify({ error: 'Razorpay payment signature verification failed.' }));
+      return;
+    }
   }
 
   const sql = getDb();

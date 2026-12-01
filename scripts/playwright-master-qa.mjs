@@ -26,7 +26,20 @@ const VIEWPORTS = [
   { name: 'desktop-2560x1440', width: 2560, height: 1440, dpr: 1 },
 ];
 
-const PUBLIC_ROUTES = ['/', '/gift-hampers', '/shop', '/courses', '/signin', '/signup', '/forgot-password'];
+const PUBLIC_ROUTES = [
+  '/',
+  '/gift-hampers',
+  '/shop',
+  '/courses',
+  '/signin',
+  '/signup',
+  '/forgot-password',
+  '/terms-and-conditions',
+  '/privacy-policy',
+  '/refund-policy',
+  '/shipping-policy',
+  '/contact',
+];
 const STUDENT_ROUTES = ['/learn', '/my-courses', '/my-learning', '/wishlist', '/profile', '/my-purchases', '/cart'];
 const ADMIN_ROUTES = [
   '/admin',

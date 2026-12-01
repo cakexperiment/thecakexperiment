@@ -16,7 +16,7 @@ export const GIFT_HAMPERS: HamperOption[] = [
     id: 'signature',
     name: 'Artisan Keepsake Gift Hamper',
     tagline: 'A Box Full of Sweetness, Tradition & Celebration',
-    price: 1599,
+    price: 1,
     originalPrice: 1999,
     badge: 'Pre-Order Only',
     image: '/images/gift-hamper-poster.jpg',

@@ -1424,7 +1424,7 @@ async function handleCreateHamperOrder(
     }
   }
 
-  const unitPrice = 1599;
+  const unitPrice = 1;
   const totalAmount = unitPrice * quantity;
   const orderId = `ord_hmp_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const orderNumber = `CAK-HMP-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;

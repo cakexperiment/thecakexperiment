@@ -67,7 +67,7 @@ export const ProductDetail: React.FC = () => {
           categoryId: 'cat-desserts',
           shortDescription: 'Artisan ceramic vessel for cakes and desserts.',
           description: 'Handcrafted in small batches at Cakexperiment Studio with premium artisan quality and food-safe finish.',
-          basePrice: 999,
+          basePrice: 1,
           compareAtPrice: 1299,
           featured: false,
           stock: 99,

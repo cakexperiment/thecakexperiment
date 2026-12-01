@@ -59119,7 +59119,7 @@ async function handleCreateHamperOrder(session, body, res) {
       return sendJson(res, 200, { success: true, order: existingOrder, duplicatePrevented: true });
     }
   }
-  const unitPrice = 1599;
+  const unitPrice = 1;
   const totalAmount = unitPrice * quantity;
   const orderId = `ord_hmp_${Date.now()}_${crypto10.randomBytes(3).toString("hex")}`;
   const orderNumber = `CAK-HMP-${Date.now()}-${crypto10.randomBytes(2).toString("hex").toUpperCase()}`;
@@ -61575,11 +61575,20 @@ async function handleProcessRazorpayCoursePayment(req, res) {
     return;
   }
   const data = await readJsonBody(req);
-  const { courseId, razorpayPaymentId } = data;
+  const { courseId, razorpayPaymentId, razorpayOrderId, razorpaySignature } = data;
   if (!courseId) {
     res.statusCode = 400;
     res.end(JSON.stringify({ error: "Missing course ID." }));
     return;
+  }
+  const rzpSecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+  if (rzpSecret && razorpayOrderId && razorpaySignature && razorpayPaymentId) {
+    const expectedSig = crypto13.createHmac("sha256", rzpSecret).update(`${razorpayOrderId}|${razorpayPaymentId}`).digest("hex");
+    if (expectedSig !== razorpaySignature) {
+      res.statusCode = 400;
+      res.end(JSON.stringify({ error: "Razorpay payment signature verification failed." }));
+      return;
+    }
   }
   const sql = getDb();
   const courses = await sql`
