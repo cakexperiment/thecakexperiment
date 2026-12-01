@@ -34,8 +34,8 @@ export interface RazorpaySuccessResponse {
   orderNumber?: string;
 }
 
-// Fallback live merchant key if VITE_RAZORPAY_KEY_ID is not set in environment
-const DEFAULT_KEY_ID = (import.meta as any).env?.VITE_RAZORPAY_KEY_ID || 'rzp_live_U6jshJDdRGmdC9';
+// Key ID is read from VITE_RAZORPAY_KEY_ID in Vercel / .env environment variables
+const DEFAULT_KEY_ID = (import.meta as any).env?.VITE_RAZORPAY_KEY_ID || 'rzp_test_cakexperiment';
 
 export const razorpayService = {
   isSdkLoaded(): boolean {
