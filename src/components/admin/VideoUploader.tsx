@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, CheckCircle2, AlertCircle, RefreshCw, Trash2, Film, FileVideo, X } from 'lucide-react';
+import { extractVideoDuration } from '../../utils/videoDuration';
 
 interface VideoUploaderProps {
   lessonId: string;
@@ -8,6 +9,7 @@ interface VideoUploaderProps {
   currentVideoReference?: string;
   onVideoUploaded: (streamUrl: string, filename: string, sizeBytes: number) => void;
   onVideoRemoved: () => void;
+  onDurationDetected?: (formattedDuration: string, durationSeconds: number) => void;
   disabled?: boolean;
 }
 
@@ -18,6 +20,7 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
   currentVideoReference,
   onVideoUploaded,
   onVideoRemoved,
+  onDurationDetected,
   disabled
 }) => {
   const [dragActive, setDragActive] = useState(false);
@@ -94,6 +97,13 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
       return;
     }
     setSelectedFile(file);
+    if (onDurationDetected) {
+      extractVideoDuration(file).then((meta) => {
+        if (meta) {
+          onDurationDetected(meta.formatted, meta.seconds);
+        }
+      });
+    }
     startUpload(file);
   };
 

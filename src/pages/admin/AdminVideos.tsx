@@ -2399,6 +2399,9 @@ export const AdminVideos: React.FC = () => {
                     courseId={formData.courseId}
                     moduleId={formData.moduleId}
                     currentVideoReference={formData.videoReference}
+                    onDurationDetected={(formattedDuration) => {
+                      setFormData(prev => ({ ...prev, duration: formattedDuration }));
+                    }}
                     onVideoUploaded={(streamUrl) => {
                       setFormData(prev => ({ ...prev, videoReference: streamUrl }));
                     }}

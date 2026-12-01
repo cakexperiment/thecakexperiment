@@ -1480,6 +1480,22 @@ export const AdminCourseEdit: React.FC = () => {
                               videoSize={(les as any).videoSize}
                               courseId={id || 'new'}
                               moduleId={mod.id}
+                              onDurationDetected={(formattedDuration, durationSeconds) => {
+                                setModules((prev) =>
+                                  prev.map((m, mi) =>
+                                    mi === mIdx
+                                      ? {
+                                          ...m,
+                                          lessons: m.lessons.map((l, li) =>
+                                            li === lIdx
+                                              ? { ...l, duration: formattedDuration, durationSeconds }
+                                              : l
+                                          )
+                                        }
+                                      : m
+                                  )
+                                );
+                              }}
                               onVideoUploaded={(streamUrl, driveFileId, filename, size) => {
                                 const updated = [...modules];
                                 updated[mIdx].lessons[lIdx].videoReference = streamUrl;

@@ -1,5 +1,6 @@
 import React, { useState, useRef } from 'react';
 import { UploadCloud, CheckCircle2, AlertCircle, RefreshCw, Trash2, Film, X, Check } from 'lucide-react';
+import { extractVideoDuration } from '../../utils/videoDuration';
 
 interface LessonVideoUploadButtonProps {
   lessonId: string;
@@ -12,6 +13,7 @@ interface LessonVideoUploadButtonProps {
   moduleId?: string;
   onVideoUploaded: (streamUrl: string, driveFileId: string, filename: string, sizeBytes: number) => void;
   onVideoRemoved: () => void;
+  onDurationDetected?: (formattedDuration: string, durationSeconds: number) => void;
   disabled?: boolean;
 }
 
@@ -26,6 +28,7 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
   moduleId,
   onVideoUploaded,
   onVideoRemoved,
+  onDurationDetected,
   disabled
 }) => {
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -100,6 +103,13 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
     }
 
     setSelectedFile(file);
+    if (onDurationDetected) {
+      extractVideoDuration(file).then((meta) => {
+        if (meta) {
+          onDurationDetected(meta.formatted, meta.seconds);
+        }
+      });
+    }
     setUploadModalOpen(true);
     setUploadStatus('uploading');
     setProgressPercent(0);
