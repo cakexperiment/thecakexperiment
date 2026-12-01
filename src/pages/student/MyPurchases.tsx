@@ -281,7 +281,7 @@ export const MyPurchases: React.FC = () => {
                 No Physical Product Orders Yet
               </h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1.5rem', maxWidth: '460px', margin: '0 auto 1.5rem auto' }}>
-                Explore handcrafted cakes, gift hampers, chocolates, and baking studio equipment with Cash on Delivery.
+                Explore handcrafted cakes, gift hampers, chocolates, and baking studio equipment with secure Razorpay online checkout.
               </p>
               <Link to="/shop" className="btn btn-primary">
                 Browse Physical Shop <ChevronRight size={16} style={{ marginLeft: '4px' }} />
@@ -544,7 +544,7 @@ function renderProductOrderCard(order: ProductOrder) {
             </div>
             <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem', justifyContent: 'flex-end' }}>
               <Banknote size={12} />{' '}
-              {order.codCollected ? 'Paid / Collected' : isHamper ? 'WhatsApp Confirmation' : 'Cash on Delivery'}
+              {order.codCollected || order.paymentMethod === 'RAZORPAY' ? 'Paid / Confirmed' : isHamper ? 'WhatsApp Confirmation' : 'Online Payment'}
             </div>
           </div>
         </div>

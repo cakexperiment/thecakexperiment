@@ -305,7 +305,7 @@ export const AdminDashboard: React.FC = () => {
         <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '1.5rem', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-sm)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
             <h2 style={{ fontSize: '1.08rem', color: 'var(--color-plum)', fontWeight: 600 }}>Recent Course Orders &amp; Students</h2>
-            <Link to="/admin/orders" style={{ fontSize: '0.8rem', color: 'var(--color-berry)', fontWeight: 600 }}>Course Queue &rarr;</Link>
+            <Link to="/admin/payments" style={{ fontSize: '0.8rem', color: 'var(--color-berry)', fontWeight: 600 }}>Payments &rarr;</Link>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {recentCourseOrders.slice(0, 4).map((ord) => (

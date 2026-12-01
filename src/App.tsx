@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import { ProtectedRoute } from './components/guards/ProtectedRoute';
 import { Navbar } from './components/layout/Navbar';
 import { Footer } from './components/layout/Footer';
+import { WhatsAppFloat } from './components/common/WhatsAppFloat';
 import { StudentLayout } from './components/layout/StudentLayout';
 import { AdminLayout } from './components/layout/AdminLayout';
 
@@ -75,6 +76,7 @@ const PublicLayout: React.FC = () => {
         <Outlet />
       </main>
       <Footer />
+      <WhatsAppFloat />
     </>
   );
 };

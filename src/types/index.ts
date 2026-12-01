@@ -423,7 +423,7 @@ export interface ProductOrder {
   expectedDeliveryDate: string;
   shippingAddress: Partial<ShippingAddress> & { fullName?: string; preferredDeliveryDate?: string };
   hamperDetails?: HamperOrderDetails | null;
-  paymentMethod: 'COD' | 'WHATSAPP_MANUAL';
+  paymentMethod: 'RAZORPAY' | 'COD' | 'WHATSAPP_MANUAL';
   paymentStatus: 'PENDING_COD' | 'AWAITING_CONFIRMATION' | 'COLLECTED' | 'CANCELLED';
   codCollected: boolean;
   codCollectedAt?: string | null;

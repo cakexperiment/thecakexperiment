@@ -19,19 +19,27 @@ import {
   FileText,
   ChefHat,
   ArrowRight,
-  Info
+  Info,
+  FolderTree,
+  CheckCircle2
 } from 'lucide-react';
 
-type EditTab = 'overview' | 'about_outcomes' | 'curriculum';
+type EditTab = 'category' | 'overview' | 'about_outcomes' | 'curriculum';
 
 export const AdminCourseEdit: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const isNew = !id;
 
-  const [activeTab, setActiveTab] = useState<EditTab>('overview');
+  const [activeTab, setActiveTab] = useState<EditTab>('category');
 
   const [categories, setCategories] = useState<Category[]>(() => storageService.getCategories());
+  const [showNewCategoryForm, setShowNewCategoryForm] = useState(false);
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryDesc, setNewCategoryDesc] = useState('');
+  const [newCategoryImage, setNewCategoryImage] = useState('/images/hero-cake.png');
+  const [creatingCategory, setCreatingCategory] = useState(false);
+  const [categoryError, setCategoryError] = useState<string | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<{
     type: 'module' | 'lesson';
     modId: string;
@@ -47,7 +55,7 @@ export const AdminCourseEdit: React.FC = () => {
   const [previewMedia, setPreviewMedia] = useState('https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4');
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-1');
   const [skillLevel, setSkillLevel] = useState<SkillLevel>('All Levels');
-  const [price, setPrice] = useState<number>(499); // CRITICAL: defaults to ₹499
+  const [price, setPrice] = useState<number>(1);
   const [originalPrice, setOriginalPrice] = useState<number>(1499);
   const [status, setStatus] = useState<'published' | 'draft'>('published');
   const [featured, setFeatured] = useState(false);
@@ -170,6 +178,77 @@ export const AdminCourseEdit: React.FC = () => {
     setTitle(val);
     if (isNew) {
       setSlug(val.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, ''));
+    }
+  };
+
+  const scrollToSection = (tab: EditTab, elementId: string) => {
+    setActiveTab(tab);
+    const el = document.getElementById(elementId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const handleCreateInlineCategory = async () => {
+    const trimmedName = newCategoryName.trim();
+    if (!trimmedName) {
+      setCategoryError('Please enter a category name.');
+      return;
+    }
+    setCreatingCategory(true);
+    setCategoryError(null);
+
+    const catSlug = trimmedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    try {
+      const token = localStorage.getItem('cakexperiment_auth_token');
+      const res = await fetch('/api/admin/categories', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          name: trimmedName,
+          slug: catSlug,
+          description: newCategoryDesc.trim() || `${trimmedName} masterclasses and techniques.`,
+          image: newCategoryImage.trim() || '/images/hero-cake.png'
+        })
+      });
+
+      let createdCat: Category | null = null;
+      if (res.ok) {
+        const data = await res.json();
+        createdCat = data.category || null;
+      }
+
+      if (!createdCat) {
+        // Fallback to local storage if backend is offline
+        const nowIso = new Date().toISOString();
+        createdCat = {
+          id: `cat-${Date.now()}`,
+          name: trimmedName,
+          slug: catSlug,
+          description: newCategoryDesc.trim() || `${trimmedName} masterclasses and techniques.`,
+          image: newCategoryImage.trim() || '/images/hero-cake.png',
+          courseCount: 0,
+          status: 'active',
+          createdAt: nowIso,
+          updatedAt: nowIso
+        };
+      }
+
+      const finalCat: Category = createdCat;
+      const updatedList = [...categories, finalCat];
+      setCategories(updatedList);
+      storageService.setCategories(updatedList);
+      setCategoryId(finalCat.id);
+      setNewCategoryName('');
+      setNewCategoryDesc('');
+      setShowNewCategoryForm(false);
+    } catch (err: any) {
+      setCategoryError(err?.message || 'Could not create category.');
+    } finally {
+      setCreatingCategory(false);
     }
   };
 
@@ -448,7 +527,7 @@ export const AdminCourseEdit: React.FC = () => {
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(3, 1fr)',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))',
           gap: '0.6rem',
           backgroundColor: '#FFFFFF',
           padding: '0.5rem',
@@ -457,53 +536,77 @@ export const AdminCourseEdit: React.FC = () => {
           boxShadow: 'var(--shadow-sm)'
         }}
       >
-        {/* Tab 1: Overview */}
+        {/* Step 1: Course Category */}
         <button
           type="button"
-          onClick={() => setActiveTab('overview')}
+          onClick={() => scrollToSection('category', 'section-category')}
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '0.65rem',
-            padding: '0.85rem 1rem',
+            gap: '0.55rem',
+            padding: '0.85rem 0.9rem',
+            borderRadius: '12px',
+            border: 'none',
+            cursor: 'pointer',
+            backgroundColor: activeTab === 'category' ? 'var(--color-berry)' : 'transparent',
+            color: activeTab === 'category' ? '#FFFFFF' : 'var(--color-plum)',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+            transition: 'all 0.2s ease'
+          }}
+        >
+          <FolderTree size={17} />
+          <span>1. Course Category</span>
+        </button>
+
+        {/* Step 2: Overview & Pricing */}
+        <button
+          type="button"
+          onClick={() => scrollToSection('overview', 'section-overview')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.55rem',
+            padding: '0.85rem 0.9rem',
             borderRadius: '12px',
             border: 'none',
             cursor: 'pointer',
             backgroundColor: activeTab === 'overview' ? 'var(--color-berry)' : 'transparent',
             color: activeTab === 'overview' ? '#FFFFFF' : 'var(--color-plum)',
             fontWeight: 600,
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             transition: 'all 0.2s ease'
           }}
         >
-          <BookOpen size={18} />
-          <span>1. Overview &amp; Pricing</span>
+          <BookOpen size={17} />
+          <span>2. Overview &amp; Pricing</span>
         </button>
 
-        {/* Tab 2: About & Outcomes */}
+        {/* Step 3: About & Outcomes */}
         <button
           type="button"
-          onClick={() => setActiveTab('about_outcomes')}
+          onClick={() => scrollToSection('about_outcomes', 'section-about')}
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '0.65rem',
-            padding: '0.85rem 1rem',
+            gap: '0.55rem',
+            padding: '0.85rem 0.9rem',
             borderRadius: '12px',
             border: 'none',
             cursor: 'pointer',
             backgroundColor: activeTab === 'about_outcomes' ? 'var(--color-berry)' : 'transparent',
             color: activeTab === 'about_outcomes' ? '#FFFFFF' : 'var(--color-plum)',
             fontWeight: 600,
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             transition: 'all 0.2s ease',
             position: 'relative'
           }}
         >
-          <GraduationCap size={18} />
-          <span>2. About &amp; Outcomes</span>
+          <GraduationCap size={17} />
+          <span>3. About &amp; Outcomes</span>
           <span
             style={{
               fontSize: '0.72rem',
@@ -518,104 +621,239 @@ export const AdminCourseEdit: React.FC = () => {
           </span>
         </button>
 
-        {/* Tab 3: Curriculum */}
+        {/* Step 4: Curriculum */}
         <button
           type="button"
-          onClick={() => setActiveTab('curriculum')}
+          onClick={() => scrollToSection('curriculum', 'section-curriculum')}
           style={{
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            gap: '0.65rem',
-            padding: '0.85rem 1rem',
+            gap: '0.55rem',
+            padding: '0.85rem 0.9rem',
             borderRadius: '12px',
             border: 'none',
             cursor: 'pointer',
             backgroundColor: activeTab === 'curriculum' ? 'var(--color-berry)' : 'transparent',
             color: activeTab === 'curriculum' ? '#FFFFFF' : 'var(--color-plum)',
             fontWeight: 600,
-            fontSize: '0.92rem',
+            fontSize: '0.9rem',
             transition: 'all 0.2s ease'
           }}
         >
-          <Layers size={18} />
-          <span>3. Curriculum ({modules.length})</span>
+          <Layers size={17} />
+          <span>4. Curriculum ({modules.length})</span>
         </button>
       </div>
 
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
-        
+
         {/* =========================================================================
-            TAB 1: OVERVIEW & PRICING
+            SECTION 1: COURSE CATEGORY (CHOOSE EXISTING OR ADD NEW INLINE)
             ========================================================================= */}
-        {activeTab === 'overview' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '2rem', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-sm)' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '1.4rem' }}>
-                <BookOpen size={20} color="var(--color-berry)" />
+        <div id="section-category" style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '2rem', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-sm)' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.25rem' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <FolderTree size={20} color="var(--color-berry)" />
                 <h3 style={{ fontSize: '1.25rem', color: 'var(--color-plum)', margin: 0, fontWeight: 600 }}>
-                  Course Overview &amp; Key Details
+                  1. Course Category
                 </h3>
               </div>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>
+                Choose an existing course category below or add a new category before proceeding.
+              </p>
+            </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.2rem' }}>
+            <button
+              type="button"
+              onClick={() => {
+                setShowNewCategoryForm((prev) => !prev);
+                setCategoryError(null);
+              }}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', borderColor: 'var(--color-berry)', color: 'var(--color-berry)', whiteSpace: 'nowrap' }}
+            >
+              <Plus size={16} /> {showNewCategoryForm ? 'Cancel New Category' : 'Add New Category'}
+            </button>
+          </div>
+
+          {showNewCategoryForm && (
+            <div style={{ marginBottom: '1.5rem', padding: '1.25rem', borderRadius: '14px', backgroundColor: '#FFF8F6', border: '1px dashed #E6C7CE', display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
+              {categoryError && (
+                <div style={{ fontSize: '0.84rem', color: '#C62828', fontWeight: 600 }}>{categoryError}</div>
+              )}
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.85rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
-                    Course Title *
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.3rem' }}>
+                    New Category Name *
                   </label>
                   <input
                     type="text"
-                    required
-                    value={title}
-                    onChange={(e) => handleTitleChange(e.target.value)}
-                    placeholder="e.g. Modern Floral Palette Masterclass"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="e.g. Artisanal Breads"
                     className="input-field"
                   />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
-                    URL Slug *
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.3rem' }}>
+                    Short Description
                   </label>
                   <input
                     type="text"
-                    required
-                    value={slug}
-                    onChange={(e) => setSlug(e.target.value)}
+                    value={newCategoryDesc}
+                    onChange={(e) => setNewCategoryDesc(e.target.value)}
+                    placeholder="e.g. Sourdough, brioche, and laminated pastries"
                     className="input-field"
                   />
                 </div>
-
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
-                    Category
+                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.3rem' }}>
+                    Category Thumbnail URL
                   </label>
-                  <select
-                    value={categoryId}
-                    onChange={(e) => setCategoryId(e.target.value)}
+                  <input
+                    type="text"
+                    value={newCategoryImage}
+                    onChange={(e) => setNewCategoryImage(e.target.value)}
+                    placeholder="/images/hero-cake.png"
                     className="input-field"
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>{c.name}</option>
-                    ))}
-                  </select>
+                  />
                 </div>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  disabled={creatingCategory}
+                  onClick={handleCreateInlineCategory}
+                  className="btn btn-primary"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1.25rem', fontSize: '0.88rem' }}
+                >
+                  <Plus size={15} /> {creatingCategory ? 'Creating Category...' : 'Save & Select Category'}
+                </button>
+              </div>
+            </div>
+          )}
 
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
-                    Skill Level
-                  </label>
-                  <select
-                    value={skillLevel}
-                    onChange={(e) => setSkillLevel(e.target.value as SkillLevel)}
-                    className="input-field"
-                  >
-                    <option value="Beginner">Beginner</option>
-                    <option value="Intermediate">Intermediate</option>
-                    <option value="Advanced">Advanced</option>
-                    <option value="All Levels">All Levels</option>
-                  </select>
-                </div>
+          {/* Category Cards Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
+            {categories.map((c) => {
+              const selected = categoryId === c.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setCategoryId(c.id)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '0.85rem',
+                    borderRadius: '14px',
+                    border: selected ? '2px solid var(--color-berry)' : '1px solid var(--border-subtle)',
+                    backgroundColor: selected ? '#FFF5F6' : '#FFFFFF',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.6rem',
+                    transition: 'all 0.2s ease',
+                    boxShadow: selected ? '0 6px 18px rgba(169, 87, 104, 0.14)' : 'none'
+                  }}
+                >
+                  <div style={{ position: 'relative', width: '100%', height: '100px', borderRadius: '10px', overflow: 'hidden', backgroundColor: '#F6ECE9' }}>
+                    <img
+                      src={c.image || '/images/hero-cake.png'}
+                      alt={c.name}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                    />
+                    {selected && (
+                      <div style={{ position: 'absolute', top: '8px', right: '8px', backgroundColor: 'var(--color-berry)', color: '#FFF', borderRadius: '999px', padding: '0.2rem 0.5rem', fontSize: '0.7rem', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: '0.25rem' }}>
+                        <CheckCircle2 size={12} /> Selected
+                      </div>
+                    )}
+                  </div>
+                  <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--color-plum)' }}>
+                    {c.name}
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
+                    {c.description || 'Masterclass discipline'}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div style={{ marginTop: '1.25rem', display: 'flex', justifyContent: 'flex-end' }}>
+            <button
+              type="button"
+              onClick={() => scrollToSection('overview', 'section-overview')}
+              className="btn btn-primary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <span>Proceed to Overview &amp; Pricing</span>
+              <ArrowRight size={16} />
+            </button>
+          </div>
+        </div>
+        
+        {/* =========================================================================
+            SECTION 2: OVERVIEW & PRICING
+            ========================================================================= */}
+        <div id="section-overview" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '2rem', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-sm)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1.4rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                <BookOpen size={20} color="var(--color-berry)" />
+                <h3 style={{ fontSize: '1.25rem', color: 'var(--color-plum)', margin: 0, fontWeight: 600 }}>
+                  2. Overview &amp; Pricing
+                </h3>
+              </div>
+              <span style={{ fontSize: '0.82rem', fontWeight: 600, padding: '0.3rem 0.8rem', borderRadius: '999px', backgroundColor: 'var(--color-blush)', color: 'var(--color-berry)' }}>
+                Category: {categories.find(c => c.id === categoryId)?.name || 'Selected'}
+              </span>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.2rem' }}>
+              <div>
+                <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
+                  Course Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => handleTitleChange(e.target.value)}
+                  placeholder="e.g. Modern Floral Palette Masterclass"
+                  className="input-field"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
+                  URL Slug *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={slug}
+                  onChange={(e) => setSlug(e.target.value)}
+                  className="input-field"
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
+                  Skill Level
+                </label>
+                <select
+                  value={skillLevel}
+                  onChange={(e) => setSkillLevel(e.target.value as SkillLevel)}
+                  className="input-field"
+                >
+                  <option value="Beginner">Beginner</option>
+                  <option value="Intermediate">Intermediate</option>
+                  <option value="Advanced">Advanced</option>
+                  <option value="All Levels">All Levels</option>
+                </select>
+              </div>
 
                 <div>
                   <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
@@ -699,27 +937,12 @@ export const AdminCourseEdit: React.FC = () => {
                 </label>
               </div>
             </div>
-
-            {/* Next Tab Switcher Banner */}
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '1rem' }}>
-              <button
-                type="button"
-                onClick={() => setActiveTab('about_outcomes')}
-                className="btn btn-primary"
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-              >
-                <span>Continue to About &amp; Outcomes</span>
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </div>
-        )}
+        </div>
 
         {/* =========================================================================
-            TAB 2: ABOUT & OUTCOMES (DEDICATED USER-FRIENDLY MANAGER)
+            SECTION 2: ABOUT & OUTCOMES (DEDICATED USER-FRIENDLY MANAGER)
             ========================================================================= */}
-        {activeTab === 'about_outcomes' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
+        <div id="section-about" style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
             
             {/* Quick Context Tip */}
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', padding: '1rem 1.25rem', backgroundColor: '#FFF5F6', borderRadius: '12px', border: '1px solid rgba(220, 165, 175, 0.4)', color: 'var(--color-plum)' }}>
@@ -1112,48 +1335,12 @@ export const AdminCourseEdit: React.FC = () => {
               </div>
 
             </div>
-
-            {/* Bottom Tab Navigation Switcher */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={() => setActiveTab('overview')}
-                className="btn btn-secondary"
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-              >
-                <ArrowLeft size={16} /> Back to Overview
-              </button>
-
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <button
-                  type="button"
-                  onClick={handleSubmit}
-                  disabled={isSaving}
-                  className="btn btn-secondary"
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                >
-                  <Save size={16} /> {isSaving ? 'Saving...' : 'Save Changes'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('curriculum')}
-                  className="btn btn-primary"
-                  style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-                >
-                  <span>Continue to Curriculum</span>
-                  <ArrowRight size={16} />
-                </button>
-              </div>
-            </div>
-
-          </div>
-        )}
+        </div>
 
         {/* =========================================================================
-            TAB 3: STRUCTURED CURRICULUM BUILDER
+            SECTION 3: STRUCTURED CURRICULUM BUILDER
             ========================================================================= */}
-        {activeTab === 'curriculum' && (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+        <div id="section-curriculum" style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
             <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '2rem', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-sm)' }}>
               
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-subtle)' }}>
@@ -1329,17 +1516,8 @@ export const AdminCourseEdit: React.FC = () => {
 
             </div>
 
-            {/* Bottom Curriculum Navigation */}
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-              <button
-                type="button"
-                onClick={() => setActiveTab('about_outcomes')}
-                className="btn btn-secondary"
-                style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-              >
-                <ArrowLeft size={16} /> Back to About &amp; Outcomes
-              </button>
-
+            {/* Final Save Action */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', alignItems: 'center' }}>
               <button
                 type="submit"
                 disabled={isSaving}
@@ -1349,8 +1527,7 @@ export const AdminCourseEdit: React.FC = () => {
                 <Save size={18} /> {isSaving ? 'Saving Masterclass...' : 'Save Masterclass & Publish Updates'}
               </button>
             </div>
-          </div>
-        )}
+        </div>
 
       </form>
 

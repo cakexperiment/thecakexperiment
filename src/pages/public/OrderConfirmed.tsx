@@ -54,7 +54,7 @@ export const OrderConfirmed: React.FC = () => {
               Order Confirmed!
             </h1>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.98rem' }}>
-              Thank you, <strong>{order.customerName}</strong>! Your Cash on Delivery order has been placed.
+              Thank you, <strong>{order.customerName}</strong>! Your payment is confirmed and your order has been placed.
             </p>
             <div style={{ display: 'inline-block', marginTop: '0.75rem', backgroundColor: 'var(--color-blush)', color: 'var(--color-plum)', padding: '0.45rem 1.1rem', borderRadius: '999px', fontFamily: 'monospace', fontWeight: 700, fontSize: '0.95rem' }}>
               Order ID: {order.orderNumber}
@@ -75,8 +75,8 @@ export const OrderConfirmed: React.FC = () => {
             <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'flex-start' }}>
               <Banknote size={18} color="#2E7D32" style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
-                <div style={{ fontWeight: 700, color: 'var(--color-plum)' }}>Payment: Cash on Delivery</div>
-                <div style={{ color: 'var(--text-muted)' }}>Pay ₹{order.totalAmount.toLocaleString('en-IN')} at doorstep</div>
+                <div style={{ fontWeight: 700, color: 'var(--color-plum)' }}>Payment: Razorpay Online</div>
+                <div style={{ color: 'var(--text-muted)' }}>Paid ₹{order.totalAmount.toLocaleString('en-IN')}</div>
               </div>
             </div>
 

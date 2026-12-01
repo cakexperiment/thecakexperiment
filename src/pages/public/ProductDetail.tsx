@@ -530,7 +530,7 @@ export const ProductDetail: React.FC = () => {
                 <ShieldCheck size={17} color="#2E7D32" style={{ flexShrink: 0, marginTop: '2px' }} />
                 <div>
                   <strong>Payment Method:</strong>{' '}
-                  <span style={{ color: 'var(--text-muted)' }}>Cash on Delivery (Pay at your doorstep when delivered)</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Razorpay Online (UPI, Google Pay, PhonePe, Cards, NetBanking)</span>
                 </div>
               </div>
             </div>

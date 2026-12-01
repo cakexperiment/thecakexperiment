@@ -80,7 +80,7 @@ export const BakeryProductsSection: React.FC = () => {
               margin: '0 auto'
             }}
           >
-            Handcrafted cakes, chocolates, hampers, and studio essentials — Cash on Delivery across India.
+            Handcrafted cakes, chocolates, hampers, and studio essentials — instant online checkout across India.
           </p>
         </div>
 

@@ -180,7 +180,7 @@ export const CartPage: React.FC = () => {
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.4rem', fontSize: '0.78rem', color: '#2E7D32', fontWeight: 600 }}>
-                <PackageCheck size={15} /> Cash on Delivery Available
+                <PackageCheck size={15} /> Instant Online Checkout via Razorpay
               </div>
             </div>
           </div>

@@ -333,6 +333,10 @@ export async function handleNeonApi(req: IncomingMessage, res: ServerResponse, n
       await handleAdminOrders(parsedUrl, req, res);
       return;
     }
+    if (pathname === '/api/admin/payments' && req.method === 'GET') {
+      await handleAdminPayments(req, res);
+      return;
+    }
     if (pathname === '/api/admin/set-test-pricing' && req.method === 'POST') {
       await handleAdminSetOneRupeePricing(req, res);
       return;
@@ -2637,4 +2641,57 @@ async function handleAdminSetOneRupeePricing(req: IncomingMessage, res: ServerRe
       message: 'All courses, products, variants, and standard shipping updated to ₹1 / Free.'
     })
   );
+}
+
+async function handleAdminPayments(req: IncomingMessage, res: ServerResponse) {
+  const session = await getAuthenticatedUser(req);
+  if (!session || session.role !== 'ADMIN') {
+    res.statusCode = session ? 403 : 401;
+    res.end(JSON.stringify({ error: 'Admin access required.' }));
+    return;
+  }
+
+  const sql = getDb();
+  const rows = await sql`
+    SELECT
+      o.id as order_id,
+      o.order_number,
+      COALESCE(o.order_type, 'COURSE') as order_type,
+      o.status as order_status,
+      COALESCE(o.total_amount, o.amount, 0) as amount,
+      COALESCE(o.payment_method, p.payment_method, 'RAZORPAY') as payment_method,
+      COALESCE(p.status, CASE WHEN o.cod_collected = true THEN 'PAID' ELSE 'PENDING' END) as payment_status,
+      p.id as payment_id,
+      p.confirmed_at,
+      o.created_at,
+      COALESCE(NULLIF(o.customer_name, ''), u.name, 'Guest Customer') as customer_name,
+      COALESCE(NULLIF(o.customer_email, ''), u.email, '') as customer_email,
+      COALESCE(NULLIF(o.customer_phone, ''), '') as customer_phone,
+      o.shipping_address,
+      o.hamper_details,
+      o.course_title,
+      COALESCE(
+        (
+          SELECT json_agg(
+            json_build_object(
+              'name', COALESCE(oi.product_name_snapshot, oi.course_name_snapshot, 'Item'),
+              'variant', oi.variant_label_snapshot,
+              'quantity', COALESCE(oi.quantity, 1),
+              'lineTotal', COALESCE(oi.line_total, oi.price_at_purchase, 0)
+            )
+          )
+          FROM order_items oi
+          WHERE oi.order_id = o.id
+        ),
+        '[]'::json
+      ) as items
+    FROM orders o
+    LEFT JOIN payments p ON p.order_id = o.id
+    LEFT JOIN users u ON u.id = o.user_id
+    ORDER BY o.created_at DESC
+    LIMIT 250;
+  `;
+
+  res.statusCode = 200;
+  res.end(JSON.stringify({ success: true, payments: rows }));
 }

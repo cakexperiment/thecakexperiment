@@ -105,7 +105,7 @@ export const FeaturedProductsSection: React.FC = () => {
               marginBottom: '0.75rem'
             }}
           >
-            Signature Celebration Gift Hamper
+            Our Exclusive Offer
           </h2>
 
           <p style={{ fontSize: '0.98rem', color: 'var(--text-muted)', lineHeight: 1.65, margin: 0 }}>

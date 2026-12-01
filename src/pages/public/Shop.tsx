@@ -105,7 +105,7 @@ export const Shop: React.FC = () => {
             Artisan Cakes, Hampers & Studio Tools
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '1rem', lineHeight: 1.65 }}>
-            Explore handcrafted physical products crafted in small batches and curated studio essentials — with Cash on Delivery across India.
+            Explore handcrafted physical products crafted in small batches and curated studio essentials — with secure online checkout across India.
           </p>
         </div>
 
