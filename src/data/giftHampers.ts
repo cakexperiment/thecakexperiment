@@ -1,37 +1,32 @@
-export interface HamperOption {
-  id: string;
-  name: string;
-  tagline: string;
-  price: number;
-  originalPrice: number;
-  badge?: string;
-  image: string;
-  description: string;
-  includes: string[];
-  features: string[];
+import type { GiftHamperConfig } from '../types';
+
+export interface HamperOption extends GiftHamperConfig {
+  features?: string[];
 }
 
-export const GIFT_HAMPERS: HamperOption[] = [
-  {
-    id: 'signature',
-    name: 'Artisan Keepsake Gift Hamper',
-    tagline: 'A Box Full of Sweetness, Tradition & Celebration',
-    price: 1,
-    originalPrice: 1999,
-    badge: 'Pre-Order Only',
-    image: '/images/gift-hamper-poster.jpg',
-    description:
-      'Handcrafted luxury gift box featuring an ornate keepsake lid, brass latch closure, and satin lining — filled with artisanal chocolates, freshly baked butter cookies, and gourmet savoury mixture.',
-    includes: [
-      '6 to 9 Assorted Nut-Loaded Handcrafted Chocolates (Milk | Dark | White)',
-      '1 Glass Jar Artisan Melt-in-Mouth Butter Cookies',
-      '1 Glass Jar Gourmet Royal Savoury Mixture',
-      'Premium Luxury Keepsake Gift Box Packaging',
-      'Complimentary Custom Gold-Embossed Greeting Card & Satin Ribbon'
-    ],
-    features: ['100% Handcrafted', 'Eggless & Freshly Made', 'Customizable Requirements', 'Pan-India Express Shipping']
-  }
-];
+export const DEFAULT_GIFT_HAMPER: HamperOption = {
+  id: 'signature',
+  name: 'Artisan Keepsake Gift Hamper',
+  badge: 'Signature Celebration Box',
+  tagline: 'Custom keepsake boxes crafted to order with personalized ribbon, calligraphy notes, and WhatsApp studio confirmation.',
+  price: 1599,
+  originalPrice: 1999,
+  image: '/images/gift-hamper-poster.jpg',
+  description:
+    'Ornate floral keepsake box with 6–9 handcrafted nut chocolates, 1 jar French butter cookies & 1 jar royal savoury mixture — tailored to your occasion and delivered with handwritten notes.',
+  includes: [
+    '6–9 Handcrafted Nut Chocolates',
+    '1 Jar French Butter Cookies',
+    '1 Jar Royal Savoury Mixture',
+    'Ornate Floral Keepsake Box',
+    'Personalized Handwritten Card',
+    'Satin Ribbon Gift Presentation'
+  ],
+  features: ['100% Handcrafted', 'Eggless & Freshly Made', 'Customizable Requirements', 'Pan-India Express Shipping'],
+  whatsappNumber: '917397436722'
+};
+
+export const GIFT_HAMPERS: HamperOption[] = [DEFAULT_GIFT_HAMPER];
 
 export const OCCASION_OPTIONS = [
   'Birthday Celebration',

@@ -261,6 +261,12 @@ export async function handleCommerceRoute(
     return true;
   }
 
+  if (pathname === '/api/gift-hamper-config' && req.method === 'GET') {
+    const hamper = await getGiftHamperConfigFromDb();
+    sendJson(res, 200, { hamper });
+    return true;
+  }
+
   if (pathname === '/api/product-categories' && req.method === 'GET') {
     await handlePublicCategories(res);
     return true;
@@ -411,7 +417,8 @@ export async function handleCommerceRoute(
       '/api/admin/product-orders',
       '/api/admin/customers',
       '/api/admin/analytics',
-      '/api/admin/store-settings'
+      '/api/admin/store-settings',
+      '/api/admin/gift-hamper-config'
     ];
     const isCommerceAdmin = commerceAdminPrefixes.some(p => pathname === p || pathname.startsWith(p + '/'));
     if (!isCommerceAdmin) {
@@ -531,6 +538,18 @@ export async function handleCommerceRoute(
     if (pathname === '/api/admin/store-settings' && req.method === 'PUT') {
       const body = await readJsonBody(req);
       await handleAdminUpdateStoreSettings(body, res);
+      return true;
+    }
+
+    // Admin Synced Gift Hamper Config
+    if (pathname === '/api/admin/gift-hamper-config' && req.method === 'GET') {
+      const hamper = await getGiftHamperConfigFromDb();
+      sendJson(res, 200, { hamper });
+      return true;
+    }
+    if (pathname === '/api/admin/gift-hamper-config' && req.method === 'PUT') {
+      const body = await readJsonBody(req);
+      await handleAdminUpdateGiftHamperConfig(body, res);
       return true;
     }
   }
@@ -1424,13 +1443,14 @@ async function handleCreateHamperOrder(
     }
   }
 
-  const unitPrice = 1;
+  const unitPrice = Math.max(1, Number((await getGiftHamperConfigFromDb()).price || 1599));
+  const hamperName = (await getGiftHamperConfigFromDb()).name || 'Artisan Keepsake Gift Hamper';
   const totalAmount = unitPrice * quantity;
   const orderId = `ord_hmp_${Date.now()}_${crypto.randomBytes(3).toString('hex')}`;
   const orderNumber = `CAK-HMP-${Date.now()}-${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 
   const hamperDetails = {
-    hamperName: 'Artisan Keepsake Gift Hamper',
+    hamperName,
     occasion,
     ribbonStyle,
     recipientName: recipientName || null,
@@ -2341,5 +2361,116 @@ async function handleAdminUpdateStoreSettings(body: any, res: ServerResponse) {
   invalidateAllCommerceCache();
   const config = await getStoreConfigFromDb();
   sendJson(res, 200, { success: true, config });
+}
+
+const DEFAULT_GIFT_HAMPER_CONFIG = {
+  id: 'signature',
+  name: 'Artisan Keepsake Gift Hamper',
+  badge: 'Signature Celebration Box',
+  tagline: 'Custom keepsake boxes crafted to order with personalized ribbon, calligraphy notes, and WhatsApp studio confirmation.',
+  description:
+    'Ornate floral keepsake box with 6–9 handcrafted nut chocolates, 1 jar French butter cookies & 1 jar royal savoury mixture — tailored to your occasion and delivered with handwritten notes.',
+  price: 1599,
+  originalPrice: 1999,
+  image: '/images/gift-hamper-poster.jpg',
+  includes: [
+    '6–9 Handcrafted Nut Chocolates',
+    '1 Jar French Butter Cookies',
+    '1 Jar Royal Savoury Mixture',
+    'Ornate Floral Keepsake Box',
+    'Personalized Handwritten Card',
+    'Satin Ribbon Gift Presentation'
+  ],
+  whatsappNumber: '917397436722'
+};
+
+async function ensureGiftHamperColumn() {
+  const sql = getDb();
+  try {
+    await sql`ALTER TABLE settings ADD COLUMN IF NOT EXISTS gift_hamper_config JSONB;`;
+  } catch {
+    // column may already exist
+  }
+}
+
+async function getGiftHamperConfigFromDb() {
+  const cached = getCached('gift-hamper-config');
+  if (cached) return cached;
+
+  await ensureGiftHamperColumn();
+  const sql = getDb();
+  const rows = await sql`
+    SELECT gift_hamper_config
+    FROM settings
+    WHERE id = 'default'
+    LIMIT 1;
+  `;
+
+  let stored: any = rows[0]?.gift_hamper_config || null;
+  if (typeof stored === 'string') {
+    try {
+      stored = JSON.parse(stored);
+    } catch {
+      stored = null;
+    }
+  }
+
+  const hamper = {
+    ...DEFAULT_GIFT_HAMPER_CONFIG,
+    ...(stored && typeof stored === 'object' ? stored : {}),
+    price: Number(stored?.price ?? DEFAULT_GIFT_HAMPER_CONFIG.price),
+    originalPrice: Number(stored?.originalPrice ?? DEFAULT_GIFT_HAMPER_CONFIG.originalPrice),
+    includes:
+      Array.isArray(stored?.includes) && stored.includes.length > 0
+        ? stored.includes.map((s: any) => String(s).trim()).filter(Boolean)
+        : DEFAULT_GIFT_HAMPER_CONFIG.includes
+  };
+
+  setCached('gift-hamper-config', hamper, 60_000);
+  return hamper;
+}
+
+async function handleAdminUpdateGiftHamperConfig(body: any, res: ServerResponse) {
+  await ensureGiftHamperColumn();
+  const current = await getGiftHamperConfigFromDb();
+
+  const name = String(body.name ?? current.name).trim();
+  const badge = String(body.badge ?? current.badge).trim();
+  const tagline = String(body.tagline ?? current.tagline).trim();
+  const description = String(body.description ?? current.description).trim();
+  const price = Math.max(1, Number(body.price ?? current.price));
+  const originalPrice = Math.max(price, Number(body.originalPrice ?? current.originalPrice ?? price));
+  const image = String(body.image ?? current.image).trim() || DEFAULT_GIFT_HAMPER_CONFIG.image;
+  const includes = Array.isArray(body.includes)
+    ? body.includes.map((s: any) => String(s).trim()).filter(Boolean)
+    : current.includes;
+
+  if (!name) {
+    return sendJson(res, 400, { error: 'Gift hamper name is required.' });
+  }
+
+  const nextConfig = {
+    id: 'signature',
+    name,
+    badge: badge || 'Signature Celebration Box',
+    tagline,
+    description,
+    price,
+    originalPrice,
+    image,
+    includes: includes.length > 0 ? includes : DEFAULT_GIFT_HAMPER_CONFIG.includes,
+    whatsappNumber: String(body.whatsappNumber ?? current.whatsappNumber ?? '917397436722').trim()
+  };
+
+  const sql = getDb();
+  await sql`
+    UPDATE settings
+    SET gift_hamper_config = ${JSON.stringify(nextConfig)}::jsonb
+    WHERE id = 'default';
+  `;
+
+  invalidateAllCommerceCache();
+  const hamper = await getGiftHamperConfigFromDb();
+  sendJson(res, 200, { success: true, hamper });
 }
 

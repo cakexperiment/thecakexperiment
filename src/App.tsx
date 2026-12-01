@@ -180,7 +180,7 @@ export const App: React.FC = () => {
             <Route path="users" element={<AdminUsers />} />
             <Route path="orders" element={<AdminOrders />} />
             <Route path="product-orders" element={<AdminProductOrders />} />
-            <Route path="hamper-orders" element={<AdminHamperOrders />} />
+            <Route path="hamper-orders" element={<Navigate to="/admin/product-orders?view=hampers" replace />} />
             <Route path="payments" element={<AdminPayments />} />
             <Route path="reviews" element={<AdminReviews />} />
             <Route path="settings" element={<AdminSettings />} />

@@ -434,3 +434,16 @@ export interface ProductOrder {
   updatedAt?: string;
 }
 
+export interface GiftHamperConfig {
+  id: string;
+  name: string;
+  badge: string;
+  tagline: string;
+  description: string;
+  price: number;
+  originalPrice: number;
+  image: string;
+  includes: string[];
+  whatsappNumber?: string;
+}
+

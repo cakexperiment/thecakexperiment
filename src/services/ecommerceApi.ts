@@ -7,7 +7,8 @@ import type {
   ShippingAddress,
   DeliveryMethod,
   ProductOrder,
-  ProductOrderStatus
+  ProductOrderStatus,
+  GiftHamperConfig
 } from '../types';
 
 const TOKEN_KEY = 'cakexperiment_auth_token';
@@ -459,6 +460,26 @@ export const ecommerceApi = {
   async adminUpdateStoreSettings(config: Partial<StoreConfig>): Promise<StoreConfig> {
     const data = await apiMutate<{ config: StoreConfig }>('/api/admin/store-settings', 'PUT', config);
     return data.config;
+  },
+
+  async getGiftHamperConfig(): Promise<GiftHamperConfig> {
+    const data = await cachedGet<{ hamper: GiftHamperConfig }>('/api/gift-hamper-config');
+    return data.hamper;
+  },
+
+  async adminGetGiftHamperConfig(): Promise<GiftHamperConfig> {
+    const res = await fetch('/api/admin/gift-hamper-config', {
+      credentials: 'include',
+      headers: getAuthHeaders()
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to load gift hamper settings.');
+    return data.hamper;
+  },
+
+  async adminUpdateGiftHamperConfig(config: Partial<GiftHamperConfig>): Promise<GiftHamperConfig> {
+    const data = await apiMutate<{ hamper: GiftHamperConfig }>('/api/admin/gift-hamper-config', 'PUT', config);
+    return data.hamper;
   }
 };
 

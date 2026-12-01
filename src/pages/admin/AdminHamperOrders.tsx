@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Gift,
+  Package,
   Search,
   CheckCircle,
   AlertCircle,
@@ -11,7 +12,11 @@ import type { ProductOrderStatus } from '../../types';
 import { AdminOrderDetailsModal } from '../../components/admin/AdminOrderDetailsModal';
 import { ORDER_STATUS_FILTER_OPTIONS, useFulfillmentOrders } from '../../components/admin/useFulfillmentOrders';
 
-export const AdminHamperOrders: React.FC = () => {
+interface AdminHamperOrdersProps {
+  onBackToProductOrders?: () => void;
+}
+
+export const AdminHamperOrders: React.FC<AdminHamperOrdersProps> = ({ onBackToProductOrders }) => {
   const {
     orders,
     loading,
@@ -46,9 +51,21 @@ export const AdminHamperOrders: React.FC = () => {
             Custom bespoke Gift Hamper requests submitted via the Gift Hampers WhatsApp concierge. Status changes sync live to customer tracking pages.
           </p>
         </div>
-        <span style={{ fontSize: '0.76rem', color: '#8F2940', backgroundColor: '#FCE8EC', border: '1px solid #F3C4CE', padding: '0.35rem 0.9rem', borderRadius: '999px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-          Bespoke WhatsApp Hamper Division
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <span style={{ fontSize: '0.76rem', color: '#8F2940', backgroundColor: '#FCE8EC', border: '1px solid #F3C4CE', padding: '0.35rem 0.9rem', borderRadius: '999px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+            Bespoke WhatsApp Hamper Division
+          </span>
+          {onBackToProductOrders && (
+            <button
+              type="button"
+              onClick={onBackToProductOrders}
+              className="btn btn-secondary btn-sm"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+            >
+              <Package size={15} /> Physical Product Orders
+            </button>
+          )}
+        </div>
       </div>
 
       {actionSuccessMsg && (

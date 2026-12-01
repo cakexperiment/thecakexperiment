@@ -11,11 +11,13 @@ import {
   FolderTree,
   Boxes,
   Eye,
-  EyeOff
+  EyeOff,
+  Gift
 } from 'lucide-react';
 import { ecommerceApi, optimizeAndUploadProductImage } from '../../services/ecommerceApi';
 import type { PhysicalProduct, ProductCategory, ProductVariant } from '../../types';
 import { ConfirmActionModal } from '../../components/admin/ConfirmActionModal';
+import { AdminGiftHamperEditor } from '../../components/admin/AdminGiftHamperEditor';
 
 interface VariantDraft {
   id?: string;
@@ -31,6 +33,7 @@ interface VariantDraft {
 }
 
 export const AdminProducts: React.FC = () => {
+  const [editingGiftHamper, setEditingGiftHamper] = useState(false);
   const [activeTab, setActiveTab] = useState<'products' | 'categories' | 'inventory'>('products');
   const [products, setProducts] = useState<PhysicalProduct[]>([]);
   const [categories, setCategories] = useState<ProductCategory[]>([]);
@@ -355,6 +358,10 @@ export const AdminProducts: React.FC = () => {
       (p.categoryName || '').toLowerCase().includes(search.toLowerCase())
   );
 
+  if (editingGiftHamper) {
+    return <AdminGiftHamperEditor onBackToProducts={() => setEditingGiftHamper(false)} />;
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1.75rem' }}>
       {/* Header */}
@@ -368,7 +375,15 @@ export const AdminProducts: React.FC = () => {
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.75rem' }}>
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            onClick={() => setEditingGiftHamper(true)}
+            className="btn btn-secondary btn-sm"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', borderColor: 'var(--color-berry)', color: 'var(--color-berry)' }}
+          >
+            <Gift size={16} /> Edit Gift Hamper
+          </button>
           {activeTab === 'categories' ? (
             <button type="button" onClick={() => openCategoryModal()} className="btn btn-primary btn-sm" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}>
               <Plus size={16} /> Add Product Category

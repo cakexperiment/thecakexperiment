@@ -1,6 +1,9 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { ecommerceApi } from '../../services/ecommerceApi';
+import { DEFAULT_GIFT_HAMPER } from '../../data/giftHampers';
+import type { GiftHamperConfig } from '../../types';
 import {
   Gift,
   ChefHat,
@@ -10,11 +13,23 @@ import {
   Package
 } from 'lucide-react';
 
-const WHATSAPP_NUMBER = '917397436722';
-
 export const FeaturedProductsSection: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const [hamper, setHamper] = useState<GiftHamperConfig>(DEFAULT_GIFT_HAMPER);
+
+  useEffect(() => {
+    let active = true;
+    ecommerceApi
+      .getGiftHamperConfig()
+      .then((cfg) => {
+        if (active && cfg) setHamper(cfg);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleCustomizeOrder = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (!isAuthenticated) {
@@ -22,7 +37,7 @@ export const FeaturedProductsSection: React.FC = () => {
       navigate('/signin', {
         state: {
           from: '/gift-hampers',
-          message: 'Please sign in to customize and order your Signature Celebration Gift Hamper.'
+          message: `Please sign in to customize and order your ${hamper.name}.`
         }
       });
     }
@@ -38,20 +53,14 @@ export const FeaturedProductsSection: React.FC = () => {
       });
       return;
     }
+    const whatsappNumber = hamper.whatsappNumber || DEFAULT_GIFT_HAMPER.whatsappNumber || '917397436722';
     const text = encodeURIComponent(
-      'Hello Chef Anisha! I would like to inquire about ordering the Signature Celebration Gift Hamper (Rs. 1,599).'
+      `Hello Chef Anisha! I would like to inquire about ordering the ${hamper.name} (Rs. ${Number(hamper.price).toLocaleString('en-IN')}).`
     );
-    window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${text}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/${whatsappNumber}?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
-  const highlights = [
-    '6–9 Handcrafted Nut Chocolates',
-    '1 Jar French Butter Cookies',
-    '1 Jar Royal Savoury Mixture',
-    'Ornate Floral Keepsake Box',
-    'Personalized Handwritten Card',
-    'Satin Ribbon Gift Presentation'
-  ];
+  const highlights = hamper.includes?.length ? hamper.includes : DEFAULT_GIFT_HAMPER.includes;
 
   const guarantees = [
     {
@@ -109,7 +118,7 @@ export const FeaturedProductsSection: React.FC = () => {
           </h2>
 
           <p style={{ fontSize: '0.98rem', color: 'var(--text-muted)', lineHeight: 1.65, margin: 0 }}>
-            Custom keepsake boxes crafted to order with personalized ribbon, calligraphy notes, and WhatsApp studio confirmation.
+            {hamper.tagline || DEFAULT_GIFT_HAMPER.tagline}
           </p>
         </div>
 
@@ -131,8 +140,8 @@ export const FeaturedProductsSection: React.FC = () => {
                 }}
               >
                 <img
-                  src="/images/gift-hamper-poster.jpg"
-                  alt="Cakexperiment Signature Celebration Gift Hamper"
+                  src={hamper.image || '/images/gift-hamper-poster.jpg'}
+                  alt={hamper.name}
                   style={{
                     width: '100%',
                     height: 'auto',
@@ -160,7 +169,7 @@ export const FeaturedProductsSection: React.FC = () => {
                     textTransform: 'uppercase'
                   }}
                 >
-                  Signature Celebration Box
+                  {hamper.badge || 'Signature Celebration Box'}
                 </span>
               </div>
 
@@ -174,10 +183,10 @@ export const FeaturedProductsSection: React.FC = () => {
                     marginBottom: '0.55rem'
                   }}
                 >
-                  Artisan Keepsake Gift Hamper
+                  {hamper.name}
                 </h3>
                 <p style={{ fontSize: '0.92rem', color: 'var(--text-muted)', lineHeight: 1.65, margin: 0 }}>
-                  Ornate floral keepsake box with 6–9 handcrafted nut chocolates, 1 jar French butter cookies &amp; 1 jar royal savoury mixture — tailored to your occasion and delivered with handwritten notes.
+                  {hamper.description}
                 </p>
               </div>
 
@@ -235,11 +244,13 @@ export const FeaturedProductsSection: React.FC = () => {
                 <div>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.6rem' }}>
                     <span style={{ fontSize: '2rem', fontFamily: 'var(--font-display)', fontWeight: 700, color: 'var(--color-plum)', lineHeight: 1 }}>
-                      ₹1,599
+                      ₹{Number(hamper.price).toLocaleString('en-IN')}
                     </span>
-                    <span style={{ fontSize: '0.92rem', color: 'var(--text-light)', textDecoration: 'line-through' }}>
-                      ₹1,999
-                    </span>
+                    {Number(hamper.originalPrice) > Number(hamper.price) && (
+                      <span style={{ fontSize: '0.92rem', color: 'var(--text-light)', textDecoration: 'line-through' }}>
+                        ₹{Number(hamper.originalPrice).toLocaleString('en-IN')}
+                      </span>
+                    )}
                   </div>
                   <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '0.25rem 0 0 0' }}>
                     Custom occasion, ribbon &amp; delivery date • Direct WhatsApp checkout

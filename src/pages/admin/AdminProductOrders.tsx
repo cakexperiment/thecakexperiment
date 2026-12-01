@@ -1,6 +1,8 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   Package,
+  Gift,
   Search,
   CheckCircle,
   AlertCircle,
@@ -10,8 +12,27 @@ import {
 import type { ProductOrderStatus } from '../../types';
 import { AdminOrderDetailsModal } from '../../components/admin/AdminOrderDetailsModal';
 import { ORDER_STATUS_FILTER_OPTIONS, useFulfillmentOrders } from '../../components/admin/useFulfillmentOrders';
+import { AdminHamperOrders } from './AdminHamperOrders';
 
 export const AdminProductOrders: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [viewMode, setViewMode] = useState<'product' | 'hamper'>(
+    searchParams.get('view') === 'hampers' ? 'hamper' : 'product'
+  );
+
+  useEffect(() => {
+    setViewMode(searchParams.get('view') === 'hampers' ? 'hamper' : 'product');
+  }, [searchParams]);
+
+  const switchView = (mode: 'product' | 'hamper') => {
+    setViewMode(mode);
+    if (mode === 'hamper') {
+      setSearchParams({ view: 'hampers' }, { replace: true });
+    } else {
+      setSearchParams({}, { replace: true });
+    }
+  };
+
   const {
     orders,
     loading,
@@ -31,19 +52,34 @@ export const AdminProductOrders: React.FC = () => {
     handleContactCustomer
   } = useFulfillmentOrders('PRODUCT');
 
+  if (viewMode === 'hamper') {
+    return <AdminHamperOrders onBackToProductOrders={() => switchView('product')} />;
+  }
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem', width: '100%', maxWidth: '100%', minWidth: 0 }}>
       {/* Panel Header */}
-      <div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.2rem' }}>
-          <Package size={24} color="var(--color-berry)" />
-          <h1 style={{ fontSize: '1.8rem', color: 'var(--color-plum)', fontWeight: 600, margin: 0 }}>
-            Physical Product Orders
-          </h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', marginBottom: '0.2rem' }}>
+            <Package size={24} color="var(--color-berry)" />
+            <h1 style={{ fontSize: '1.8rem', color: 'var(--color-plum)', fontWeight: 600, margin: 0 }}>
+              Physical Product Orders
+            </h1>
+          </div>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
+            Manage physical retail shop COD orders, advance 5-step delivery tracking, and record Cash on Delivery collection.
+          </p>
         </div>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
-          Manage physical retail shop COD orders, advance 5-step delivery tracking, and record Cash on Delivery collection.
-        </p>
+
+        <button
+          type="button"
+          onClick={() => switchView('hamper')}
+          className="btn btn-primary btn-sm"
+          style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1.1rem' }}
+        >
+          <Gift size={16} /> Gift Hamper Orders
+        </button>
       </div>
 
       {actionSuccessMsg && (

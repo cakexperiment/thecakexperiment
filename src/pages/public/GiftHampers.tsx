@@ -3,9 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ecommerceApi } from '../../services/ecommerceApi';
 import { razorpayService } from '../../services/razorpayService';
 import { useAuth } from '../../context/AuthContext';
-import type { ProductOrder } from '../../types';
+import type { ProductOrder, GiftHamperConfig } from '../../types';
 import {
-  GIFT_HAMPERS,
+  DEFAULT_GIFT_HAMPER,
   OCCASION_OPTIONS,
   RIBBON_OPTIONS,
   STUDIO_WHATSAPP_NUMBER
@@ -30,8 +30,8 @@ import {
 } from 'lucide-react';
 
 export const GiftHampers: React.FC = () => {
-  // Single Luxury Gift Hamper (as per poster)
-  const hamper = GIFT_HAMPERS[0];
+  // Live Synced Gift Hamper from Neon DB
+  const [hamper, setHamper] = useState<GiftHamperConfig>(DEFAULT_GIFT_HAMPER);
 
   // Requirements & Customization State
   const [selectedOccasion, setSelectedOccasion] = useState(OCCASION_OPTIONS[0]);
@@ -64,6 +64,16 @@ export const GiftHampers: React.FC = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
+    let active = true;
+    ecommerceApi
+      .getGiftHamperConfig()
+      .then((cfg) => {
+        if (active && cfg) setHamper(cfg);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -107,10 +117,8 @@ export const GiftHampers: React.FC = () => {
       `*Price:* ₹${hamper.price.toLocaleString('en-IN')} x ${quantity} = *₹${totalPrice.toLocaleString('en-IN')}*\n` +
       `*Occasion:* ${selectedOccasion}\n\n` +
       `*HAMPER INCLUSIONS:*\n` +
-      `• 6 to 9 Assorted Nut Loaded Handcrafted Chocolates\n` +
-      `• 1 Jar Artisan Butter Cookies\n` +
-      `• 1 Jar Gourmet Savoury Mixture\n` +
-      `• Luxury Keepsake Gift Box Packaging\n` +
+      hamper.includes.map(inc => `• ${inc}`).join('\n') +
+      `\n` +
       `*Ribbon Style:* ${selectedRibbon}\n\n` +
       (specialRequirements.trim() ? `*Specific Requirements:* ${specialRequirements.trim()}\n\n` : '') +
       `*GREETING CARD DETAILS:*\n` +
@@ -806,7 +814,7 @@ export const GiftHampers: React.FC = () => {
                     backdropFilter: 'blur(4px)'
                   }}
                 >
-                  Bespoke Hamper
+                  {hamper.badge || 'Signature Celebration Box'}
                 </div>
               </div>
 
@@ -834,16 +842,36 @@ export const GiftHampers: React.FC = () => {
                 >
                   {hamper.name}
                 </h3>
-                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.6rem' }}>
+                {hamper.description && (
+                  <p style={{ fontSize: '0.82rem', color: '#6E555B', lineHeight: 1.5, margin: '0 0 0.75rem 0' }}>
+                    {hamper.description}
+                  </p>
+                )}
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.6rem', flexWrap: 'wrap' }}>
                   <span style={{ fontFamily: 'var(--font-serif)', fontSize: '1.8rem', fontWeight: 700, color: 'var(--color-berry)' }}>
                     ₹{totalPrice.toLocaleString('en-IN')}
                   </span>
+                  {quantity === 1 && Number(hamper.originalPrice) > Number(hamper.price) && (
+                    <span style={{ fontSize: '0.9rem', color: '#9B8287', textDecoration: 'line-through' }}>
+                      ₹{Number(hamper.originalPrice).toLocaleString('en-IN')}
+                    </span>
+                  )}
                   {quantity > 1 && (
                     <span style={{ fontSize: '0.85rem', color: '#7E696E' }}>
                       (₹{hamper.price.toLocaleString('en-IN')} × {quantity})
                     </span>
                   )}
                 </div>
+                {hamper.includes?.length > 0 && (
+                  <ul style={{ listStyle: 'none', padding: 0, margin: '0.85rem 0 0 0', display: 'flex', flexDirection: 'column', gap: '0.32rem' }}>
+                    {hamper.includes.map((inc, i) => (
+                      <li key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontSize: '0.78rem', color: 'var(--color-plum)' }}>
+                        <Check size={13} color="var(--color-berry)" style={{ flexShrink: 0 }} />
+                        <span>{inc}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
 
               {/* Summary Items */}

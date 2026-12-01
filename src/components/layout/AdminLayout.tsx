@@ -41,7 +41,6 @@ export const AdminLayout: React.FC = () => {
     { label: 'Videos & Lessons', to: '/admin/videos', icon: <Video size={18} /> },
     { label: 'Customers & CRM', to: '/admin/users', icon: <Users size={18} /> },
     { label: 'Product Orders', to: '/admin/product-orders', icon: <Package size={18} /> },
-    { label: 'Gift Hamper Orders', to: '/admin/hamper-orders', icon: <Gift size={18} /> },
     { label: 'Payments', to: '/admin/payments', icon: <CreditCard size={18} /> },
     { label: 'Reviews', to: '/admin/reviews', icon: <MessageSquare size={18} /> },
     { label: 'Settings', to: '/admin/settings', icon: <Settings size={18} /> },
