@@ -1,17 +1,25 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { UploadCloud, CheckCircle2, AlertCircle, RefreshCw, Trash2, Film, X, Check } from 'lucide-react';
-import { extractVideoDuration } from '../../utils/videoDuration';
+import { extractVideoDuration, extractVideoDurationFromUrl } from '../../utils/videoDuration';
 
 interface LessonVideoUploadButtonProps {
   lessonId: string;
   lessonTitle: string;
   currentVideoReference?: string;
+  currentDuration?: string;
   driveFileId?: string;
   videoFilename?: string;
   videoSize?: number;
   courseId?: string;
   moduleId?: string;
-  onVideoUploaded: (streamUrl: string, driveFileId: string, filename: string, sizeBytes: number) => void;
+  onVideoUploaded: (
+    streamUrl: string,
+    driveFileId: string,
+    filename: string,
+    sizeBytes: number,
+    durationFormatted?: string,
+    durationSeconds?: number
+  ) => void;
   onVideoRemoved: () => void;
   onDurationDetected?: (formattedDuration: string, durationSeconds: number) => void;
   disabled?: boolean;
@@ -21,6 +29,7 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
   lessonId,
   lessonTitle,
   currentVideoReference,
+  currentDuration,
   driveFileId,
   videoFilename,
   videoSize,
@@ -42,6 +51,8 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const durationPromiseRef = useRef<Promise<{ formatted: string; seconds: number } | null> | null>(null);
+  const probedUrlRef = useRef<string>('');
 
   // Consider video attached ONLY if a genuine Drive ID exists or genuine stream URL
   const isRealUploadedVideo = (videoRef?: string, driveId?: string): boolean => {
@@ -63,6 +74,28 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
   };
 
   const hasExistingVideo = isRealUploadedVideo(currentVideoReference, driveFileId);
+
+  // If an existing video is attached but duration is still a default placeholder, auto-probe its metadata
+  useEffect(() => {
+    if (!hasExistingVideo || !currentVideoReference || !onDurationDetected) return;
+    const dur = (currentDuration || '').trim();
+    const isPlaceholder = !dur || dur === '15:00' || dur === '14:20' || dur === '12:00' || dur === '10:00' || dur === '00:00';
+    if (!isPlaceholder) return;
+    if (probedUrlRef.current === currentVideoReference) return;
+    probedUrlRef.current = currentVideoReference;
+
+    const token = localStorage.getItem('cakexperiment_auth_token');
+    const probeUrl =
+      token && currentVideoReference.startsWith('/api/videos/stream/') && !currentVideoReference.includes('token=')
+        ? `${currentVideoReference}${currentVideoReference.includes('?') ? '&' : '?'}token=${encodeURIComponent(token)}`
+        : currentVideoReference;
+
+    extractVideoDurationFromUrl(probeUrl).then((meta) => {
+      if (meta) {
+        onDurationDetected(meta.formatted, meta.seconds);
+      }
+    });
+  }, [hasExistingVideo, currentVideoReference, currentDuration, onDurationDetected]);
 
   const formatFileSize = (bytes: number): string => {
     if (!bytes || bytes === 0) return '0 B';
@@ -103,13 +136,13 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
     }
 
     setSelectedFile(file);
-    if (onDurationDetected) {
-      extractVideoDuration(file).then((meta) => {
-        if (meta) {
-          onDurationDetected(meta.formatted, meta.seconds);
-        }
-      });
-    }
+    const metaPromise = extractVideoDuration(file).then((meta) => {
+      if (meta && onDurationDetected) {
+        onDurationDetected(meta.formatted, meta.seconds);
+      }
+      return meta;
+    });
+    durationPromiseRef.current = metaPromise;
     setUploadModalOpen(true);
     setUploadStatus('uploading');
     setProgressPercent(0);
@@ -201,11 +234,19 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
       }
 
       const streamUrl = finalStreamUrl || `/api/videos/stream/${lessonId}`;
+      const detectedMeta = durationPromiseRef.current ? await durationPromiseRef.current : null;
       setUploadStatus('success');
       setProgressPercent(100);
 
-      // Associate with lesson state
-      onVideoUploaded(streamUrl, finalDriveFileId, file.name, file.size);
+      // Associate with lesson state (including auto-detected duration)
+      onVideoUploaded(
+        streamUrl,
+        finalDriveFileId,
+        file.name,
+        file.size,
+        detectedMeta?.formatted,
+        detectedMeta?.seconds
+      );
 
       // Automatically close modal after brief checkmark
       setTimeout(() => {

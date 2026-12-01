@@ -4,6 +4,7 @@ import { storageService } from '../../services/storage';
 import { Course, Module, Lesson, SkillLevel, Category } from '../../types';
 import { ConfirmActionModal } from '../../components/admin/ConfirmActionModal';
 import { LessonVideoUploadButton } from '../../components/admin/LessonVideoUploadButton';
+import { computeTotalCourseDuration, parseDurationToSeconds } from '../../utils/videoDuration';
 import {
   ArrowLeft,
   Save,
@@ -421,6 +422,9 @@ export const AdminCourseEdit: React.FC = () => {
 
     const targetCourseId = courseDbId || id;
     const totalLessonCount = modules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
+    const computedDuration = computeTotalCourseDuration(modules);
+    const effectiveTotalDuration =
+      computedDuration && computedDuration !== '0m' ? computedDuration : totalDuration;
 
     const courseData: Partial<Course> & { title: string } = {
       id: targetCourseId || undefined,
@@ -437,7 +441,7 @@ export const AdminCourseEdit: React.FC = () => {
       originalPrice: Number(originalPrice) || 1499,
       status,
       featured,
-      totalDuration,
+      totalDuration: effectiveTotalDuration,
       moduleCount: modules.length,
       lessonCount: totalLessonCount,
       learningOutcomes: cleanOutcomes,
@@ -1463,9 +1467,27 @@ export const AdminCourseEdit: React.FC = () => {
                               type="text"
                               value={les.duration}
                               onChange={(e) => {
-                                const updated = [...modules];
-                                updated[mIdx].lessons[lIdx].duration = e.target.value;
+                                const val = e.target.value;
+                                const parsedSec = parseDurationToSeconds(val);
+                                const updated = modules.map((m, mi) =>
+                                  mi === mIdx
+                                    ? {
+                                        ...m,
+                                        lessons: m.lessons.map((l, li) =>
+                                          li === lIdx
+                                            ? {
+                                                ...l,
+                                                duration: val,
+                                                durationSeconds: parsedSec > 0 ? parsedSec : l.durationSeconds
+                                              }
+                                            : l
+                                        )
+                                      }
+                                    : m
+                                );
                                 setModules(updated);
+                                const totalStr = computeTotalCourseDuration(updated);
+                                if (totalStr !== '0m') setTotalDuration(totalStr);
                               }}
                               placeholder="15:00"
                               className="input-field"
@@ -1475,14 +1497,15 @@ export const AdminCourseEdit: React.FC = () => {
                               lessonId={les.id}
                               lessonTitle={les.title || `Lesson ${lIdx + 1}`}
                               currentVideoReference={les.videoReference}
+                              currentDuration={les.duration}
                               driveFileId={(les as any).driveFileId}
                               videoFilename={(les as any).videoFilename}
                               videoSize={(les as any).videoSize}
                               courseId={id || 'new'}
                               moduleId={mod.id}
                               onDurationDetected={(formattedDuration, durationSeconds) => {
-                                setModules((prev) =>
-                                  prev.map((m, mi) =>
+                                setModules((prev) => {
+                                  const next = prev.map((m, mi) =>
                                     mi === mIdx
                                       ? {
                                           ...m,
@@ -1493,16 +1516,39 @@ export const AdminCourseEdit: React.FC = () => {
                                           )
                                         }
                                       : m
-                                  )
-                                );
+                                  );
+                                  const totalStr = computeTotalCourseDuration(next);
+                                  if (totalStr !== '0m') setTotalDuration(totalStr);
+                                  return next;
+                                });
                               }}
-                              onVideoUploaded={(streamUrl, driveFileId, filename, size) => {
-                                const updated = [...modules];
-                                updated[mIdx].lessons[lIdx].videoReference = streamUrl;
-                                (updated[mIdx].lessons[lIdx] as any).driveFileId = driveFileId;
-                                (updated[mIdx].lessons[lIdx] as any).videoFilename = filename;
-                                (updated[mIdx].lessons[lIdx] as any).videoSize = size;
-                                setModules(updated);
+                              onVideoUploaded={(streamUrl, driveFileId, filename, size, durationFormatted, durationSeconds) => {
+                                setModules((prev) => {
+                                  const next = prev.map((m, mi) =>
+                                    mi === mIdx
+                                      ? {
+                                          ...m,
+                                          lessons: m.lessons.map((l, li) =>
+                                            li === lIdx
+                                              ? {
+                                                  ...l,
+                                                  videoReference: streamUrl,
+                                                  ...(durationFormatted
+                                                    ? { duration: durationFormatted, durationSeconds }
+                                                    : {}),
+                                                  driveFileId,
+                                                  videoFilename: filename,
+                                                  videoSize: size
+                                                }
+                                              : l
+                                          )
+                                        }
+                                      : m
+                                  );
+                                  const totalStr = computeTotalCourseDuration(next);
+                                  if (totalStr !== '0m') setTotalDuration(totalStr);
+                                  return next;
+                                });
                               }}
                               onVideoRemoved={() => {
                                 const updated = [...modules];

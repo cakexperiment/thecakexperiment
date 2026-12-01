@@ -2402,8 +2402,12 @@ export const AdminVideos: React.FC = () => {
                     onDurationDetected={(formattedDuration) => {
                       setFormData(prev => ({ ...prev, duration: formattedDuration }));
                     }}
-                    onVideoUploaded={(streamUrl) => {
-                      setFormData(prev => ({ ...prev, videoReference: streamUrl }));
+                    onVideoUploaded={(streamUrl, _filename, _sizeBytes, durationFormatted) => {
+                      setFormData(prev => ({
+                        ...prev,
+                        videoReference: streamUrl,
+                        ...(durationFormatted ? { duration: durationFormatted } : {})
+                      }));
                     }}
                     onVideoRemoved={() => {
                       setFormData(prev => ({ ...prev, videoReference: '' }));

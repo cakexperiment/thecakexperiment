@@ -7,7 +7,13 @@ interface VideoUploaderProps {
   courseId?: string;
   moduleId?: string;
   currentVideoReference?: string;
-  onVideoUploaded: (streamUrl: string, filename: string, sizeBytes: number) => void;
+  onVideoUploaded: (
+    streamUrl: string,
+    filename: string,
+    sizeBytes: number,
+    durationFormatted?: string,
+    durationSeconds?: number
+  ) => void;
   onVideoRemoved: () => void;
   onDurationDetected?: (formattedDuration: string, durationSeconds: number) => void;
   disabled?: boolean;
@@ -34,6 +40,7 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const durationPromiseRef = useRef<Promise<{ formatted: string; seconds: number } | null> | null>(null);
 
   const hasExistingVideo = Boolean(
     currentVideoReference &&
@@ -97,13 +104,12 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
       return;
     }
     setSelectedFile(file);
-    if (onDurationDetected) {
-      extractVideoDuration(file).then((meta) => {
-        if (meta) {
-          onDurationDetected(meta.formatted, meta.seconds);
-        }
-      });
-    }
+    durationPromiseRef.current = extractVideoDuration(file).then((meta) => {
+      if (meta && onDurationDetected) {
+        onDurationDetected(meta.formatted, meta.seconds);
+      }
+      return meta;
+    });
     startUpload(file);
   };
 
@@ -175,10 +181,17 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
             const chunkData = await chunkRes.json();
 
             if (chunkData.status === 'complete') {
+              const detectedMeta = durationPromiseRef.current ? await durationPromiseRef.current : null;
               setProgressPercent(100);
               setBytesUploaded(totalSize);
               setUploadStatus('success');
-              onVideoUploaded(chunkData.videoReference, file.name, totalSize);
+              onVideoUploaded(
+                chunkData.videoReference,
+                file.name,
+                totalSize,
+                detectedMeta?.formatted,
+                detectedMeta?.seconds
+              );
               return;
             }
 

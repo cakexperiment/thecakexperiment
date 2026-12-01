@@ -12,19 +12,58 @@ export function formatDurationMMSS(totalSeconds: number): string {
 }
 
 /**
- * Reads video metadata locally in the browser to extract duration (in seconds and MM:SS).
- * Resolves to null if metadata cannot be read within the timeout.
+ * Parses a "MM:SS" or "HH:MM:SS" duration string into seconds.
  */
-export function extractVideoDuration(
-  file: File
+export function parseDurationToSeconds(durationStr?: string): number {
+  if (!durationStr || typeof durationStr !== 'string') return 0;
+  const parts = durationStr.trim().split(':').map(Number);
+  if (parts.some((n) => !Number.isFinite(n) || n < 0)) return 0;
+  if (parts.length === 2) {
+    return parts[0] * 60 + parts[1];
+  }
+  if (parts.length === 3) {
+    return parts[0] * 3600 + parts[1] * 60 + parts[2];
+  }
+  return 0;
+}
+
+/**
+ * Sums all lesson durations across modules and formats as "1h 25m", "14m", or "45s".
+ */
+export function computeTotalCourseDuration(
+  modules: Array<{ lessons?: Array<{ duration?: string; durationSeconds?: number }> }>
+): string {
+  let totalSec = 0;
+  for (const mod of modules || []) {
+    for (const les of mod.lessons || []) {
+      const sec =
+        les.durationSeconds && les.durationSeconds > 0
+          ? les.durationSeconds
+          : parseDurationToSeconds(les.duration);
+      totalSec += sec;
+    }
+  }
+  if (totalSec <= 0) return '0m';
+  if (totalSec < 60) return `${Math.round(totalSec)}s`;
+  const totalMins = Math.round(totalSec / 60);
+  const hours = Math.floor(totalMins / 60);
+  const mins = totalMins % 60;
+  if (hours > 0 && mins > 0) return `${hours}h ${mins}m`;
+  if (hours > 0) return `${hours}h`;
+  return `${totalMins}m`;
+}
+
+function readDurationFromSource(
+  src: string,
+  onCleanup?: () => void
 ): Promise<{ formatted: string; seconds: number } | null> {
   return new Promise((resolve) => {
-    if (typeof document === 'undefined' || typeof URL === 'undefined') {
+    if (typeof document === 'undefined' || !src) {
+      onCleanup?.();
       resolve(null);
       return;
     }
 
-    const objectUrl = URL.createObjectURL(file);
     const video = document.createElement('video');
     video.preload = 'metadata';
 
@@ -32,7 +71,7 @@ export function extractVideoDuration(
     const cleanup = () => {
       video.removeAttribute('src');
       video.load();
-      URL.revokeObjectURL(objectUrl);
+      onCleanup?.();
     };
 
     const timer = window.setTimeout(() => {
@@ -41,7 +80,7 @@ export function extractVideoDuration(
         cleanup();
         resolve(null);
       }
-    }, 6000);
+    }, 8000);
 
     video.onloadedmetadata = () => {
       if (settled) return;
@@ -68,6 +107,27 @@ export function extractVideoDuration(
       resolve(null);
     };
 
-    video.src = objectUrl;
+    video.src = src;
   });
+}
+
+/**
+ * Reads video metadata locally in the browser to extract duration (in seconds and MM:SS).
+ */
+export function extractVideoDuration(
+  file: File
+): Promise<{ formatted: string; seconds: number } | null> {
+  if (typeof URL === 'undefined') return Promise.resolve(null);
+  const objectUrl = URL.createObjectURL(file);
+  return readDurationFromSource(objectUrl, () => URL.revokeObjectURL(objectUrl));
+}
+
+/**
+ * Reads video metadata from a stream/media URL (e.g. /api/videos/stream/...).
+ */
+export function extractVideoDurationFromUrl(
+  url: string
+): Promise<{ formatted: string; seconds: number } | null> {
+  if (!url || !url.trim()) return Promise.resolve(null);
+  return readDurationFromSource(url.trim());
 }
