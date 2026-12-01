@@ -77,8 +77,8 @@ export const Contact: React.FC = () => {
                     Cakexperiment Studio & Atelier
                   </div>
                   <div style={{ color: 'var(--text-muted)', fontSize: '0.9rem', lineHeight: 1.5 }}>
-                    Rue de Patisserie, Indiranagar / Digital Studio Campus,<br />
-                    Bengaluru, Karnataka - 560038, India
+                    84 7 2 Nd Street, Sabinaagr Ext Muthapudupet,<br />
+                    Ambattur Tiruvallur, Tiruvallur, TN, IN, 600055
                   </div>
                 </div>
               </div>

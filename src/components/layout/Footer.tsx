@@ -80,7 +80,7 @@ export const Footer: React.FC = () => {
               </div>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.6rem' }}>
                 <MapPin size={16} color="var(--color-rose)" style={{ flexShrink: 0, marginTop: '2px' }} />
-                <span>Cakexperiment Studio & Atelier, Rue de Patisserie, Bengaluru, Karnataka, India</span>
+                <span>84 7 2 Nd Street, Sabinaagr Ext Muthapudupet, Ambattur Tiruvallur, Tiruvallur, TN, IN, 600055</span>
               </div>
               <div style={{ marginTop: '0.25rem' }}>
                 <Link to="/contact" style={{ color: 'var(--color-blush)', fontSize: '0.86rem', fontWeight: 600, textDecoration: 'underline' }}>
