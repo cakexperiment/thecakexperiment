@@ -21,6 +21,8 @@ export const AdminSettings: React.FC = () => {
   const [storeSaved, setStoreSaved] = useState(false);
   const [storeError, setStoreError] = useState<string | null>(null);
   const [savingStore, setSavingStore] = useState(false);
+  const [applyingOneRupee, setApplyingOneRupee] = useState(false);
+  const [oneRupeeMessage, setOneRupeeMessage] = useState<string | null>(null);
 
   // Neon Services Status State
   const [neonStatus, setNeonStatus] = useState<NeonStatus | null>(null);
@@ -108,6 +110,30 @@ export const AdminSettings: React.FC = () => {
       setStoreError(err?.message || 'Failed to save shipping configuration.');
     } finally {
       setSavingStore(false);
+    }
+  };
+
+  const handleApplyOneRupeePricing = async () => {
+    setApplyingOneRupee(true);
+    setOneRupeeMessage(null);
+    setStoreError(null);
+    try {
+      const token = localStorage.getItem('cakexperiment_auth_token');
+      const res = await fetch('/api/admin/set-test-pricing', {
+        method: 'POST',
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.error || 'Failed to update live database pricing.');
+      }
+      setStoreConfig((prev) => ({ ...prev, standardShippingFee: 0, freeShippingThreshold: 1 }));
+      setOneRupeeMessage('All courses, products, variants, and standard shipping in Neon DB are now ₹1 / Free!');
+    } catch (err: any) {
+      setStoreError(err?.message || 'Could not apply ₹1 test pricing.');
+    } finally {
+      setApplyingOneRupee(false);
     }
   };
 
@@ -660,14 +686,31 @@ export const AdminSettings: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={savingStore}
-            className="btn btn-primary"
-            style={{ width: 'fit-content', marginTop: '0.4rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
-          >
-            <Save size={16} /> {savingStore ? 'Saving...' : 'Save Shipping & COD Settings'}
-          </button>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.8rem', alignItems: 'center', marginTop: '0.4rem' }}>
+            <button
+              type="submit"
+              disabled={savingStore}
+              className="btn btn-primary"
+              style={{ width: 'fit-content', display: 'flex', alignItems: 'center', gap: '0.5rem' }}
+            >
+              <Save size={16} /> {savingStore ? 'Saving...' : 'Save Shipping & COD Settings'}
+            </button>
+
+            <button
+              type="button"
+              disabled={applyingOneRupee}
+              onClick={handleApplyOneRupeePricing}
+              className="btn btn-secondary"
+              style={{ width: 'fit-content', display: 'flex', alignItems: 'center', gap: '0.5rem', borderColor: 'var(--color-berry)', color: 'var(--color-berry)' }}
+            >
+              {applyingOneRupee ? 'Updating Live DB...' : 'Set All Courses & Products to ₹1 (Live DB)'}
+            </button>
+          </div>
+          {oneRupeeMessage && (
+            <div style={{ marginTop: '0.75rem', padding: '0.7rem 1rem', borderRadius: '8px', backgroundColor: '#E8F5E9', color: '#2E7D32', fontSize: '0.86rem', fontWeight: 600 }}>
+              {oneRupeeMessage}
+            </div>
+          )}
         </form>
       </div>
 

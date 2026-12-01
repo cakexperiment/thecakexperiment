@@ -1328,7 +1328,7 @@ const initialSettings: AcademySettings = {
   supportPhone: '+91 73974 36722 / +91 93630 36722',
   currency: 'INR',
   currencySymbol: '₹',
-  defaultCoursePrice: 499,
+  defaultCoursePrice: 1,
   maintenanceMode: false
 };
 
@@ -1770,7 +1770,7 @@ class StorageService {
       learningOutcomes: courseData.learningOutcomes || ['Master core culinary techniques', 'Create presentation-ready celebration cakes'],
       prerequisites: courseData.prerequisites || ['Basic kitchen enthusiasm'],
       equipmentNeeded: courseData.equipmentNeeded || ['Standard baking pans and whisk'],
-      price: typeof courseData.price === 'number' ? courseData.price : 499,
+      price: typeof courseData.price === 'number' ? courseData.price : 1,
       originalPrice: courseData.originalPrice || 1299,
       status: courseData.status || 'published',
       featured: courseData.featured ?? false,

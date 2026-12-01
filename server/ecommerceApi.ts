@@ -149,9 +149,9 @@ async function getStoreConfigFromDb() {
   `;
   const row = rows[0] || {};
   const config = {
-    standardShippingFee: Number(row.standard_shipping_fee ?? 79),
+    standardShippingFee: Number(row.standard_shipping_fee ?? 0),
     expressShippingFee: Number(row.express_shipping_fee ?? 199),
-    freeShippingThreshold: Number(row.free_shipping_threshold ?? 1499),
+    freeShippingThreshold: Number(row.free_shipping_threshold ?? 1),
     standardDeliveryDaysMin: Number(row.standard_delivery_days_min ?? 5),
     standardDeliveryDaysMax: Number(row.standard_delivery_days_max ?? 7),
     expressDeliveryDaysMin: Number(row.express_delivery_days_min ?? 2),

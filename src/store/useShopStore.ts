@@ -20,9 +20,9 @@ export interface PendingShopAction {
 }
 
 const DEFAULT_STORE_CONFIG: StoreConfig = {
-  standardShippingFee: 79,
+  standardShippingFee: 0,
   expressShippingFee: 199,
-  freeShippingThreshold: 1499,
+  freeShippingThreshold: 1,
   standardDeliveryDaysMin: 5,
   standardDeliveryDaysMax: 7,
   expressDeliveryDaysMin: 2,

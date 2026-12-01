@@ -333,6 +333,10 @@ export async function handleNeonApi(req: IncomingMessage, res: ServerResponse, n
       await handleAdminOrders(parsedUrl, req, res);
       return;
     }
+    if (pathname === '/api/admin/set-test-pricing' && req.method === 'POST') {
+      await handleAdminSetOneRupeePricing(req, res);
+      return;
+    }
     if (pathname.startsWith('/api/admin/orders/') && pathname.endsWith('/confirm-payment') && req.method === 'POST') {
       const orderId = pathname.replace('/api/admin/orders/', '').replace('/confirm-payment', '');
       await handleAdminConfirmPayment(orderId, req, res);
@@ -862,7 +866,7 @@ async function handleCreateWhatsAppOrder(req: IncomingMessage, res: ServerRespon
   }
 
   const course = courses[0];
-  const actualAmount = Number(course.price) || 499;
+  const actualAmount = Number(course.price) || 1;
 
   // Idempotency check: Reuse existing active pending order if created within the last 15 minutes
   const existingPending = await sql`
@@ -996,7 +1000,7 @@ async function handleProcessRazorpayCoursePayment(req: IncomingMessage, res: Ser
   }
 
   const course = courses[0];
-  const actualAmount = Number(course.price) || 499;
+  const actualAmount = Number(course.price) || 1;
 
   // Generate unique Order ID & Order Number
   const year = new Date().getFullYear();
@@ -2603,4 +2607,34 @@ async function handleUpload(req: IncomingMessage, res: ServerResponse) {
       res.end(JSON.stringify({ error: err.message }));
     }
   });
+}
+
+async function handleAdminSetOneRupeePricing(req: IncomingMessage, res: ServerResponse) {
+  const session = await getAuthenticatedUser(req);
+  if (!session || session.role !== 'ADMIN') {
+    res.statusCode = session ? 403 : 401;
+    res.end(JSON.stringify({ error: 'Admin access required.' }));
+    return;
+  }
+
+  const sql = getDb();
+  await sql`UPDATE courses SET price = 1, updated_at = NOW();`;
+  await sql`UPDATE products SET base_price = 1, updated_at = NOW();`;
+  await sql`UPDATE product_variants SET price_adjustment = 0, updated_at = NOW();`;
+  await sql`
+    INSERT INTO settings (id, standard_shipping_fee, free_shipping_threshold, updated_at)
+    VALUES ('default', 0, 1, NOW())
+    ON CONFLICT (id) DO UPDATE SET
+      standard_shipping_fee = 0,
+      free_shipping_threshold = 1,
+      updated_at = NOW();
+  `;
+
+  res.statusCode = 200;
+  res.end(
+    JSON.stringify({
+      success: true,
+      message: 'All courses, products, variants, and standard shipping updated to ₹1 / Free.'
+    })
+  );
 }
