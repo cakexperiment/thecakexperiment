@@ -1,8 +1,9 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { storageService } from '../../services/storage';
 import { Course, Module, Lesson } from '../../types';
 import { VideoUploader } from '../../components/admin/VideoUploader';
+import { computeTotalCourseDuration, parseDurationToSeconds } from '../../utils/videoDuration';
 import {
   Video,
   Play,
@@ -32,8 +33,10 @@ import {
 } from 'lucide-react';
 
 export const AdminVideos: React.FC = () => {
-  // Master state from storage
-  const [courses, setCourses] = useState<Course[]>(() => storageService.getCourses());
+  // Master state synced with Neon PostgreSQL (/api/admin/courses)
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [loadingCourses, setLoadingCourses] = useState<boolean>(true);
+  const [syncError, setSyncError] = useState<string | null>(null);
 
   // Filter & Search states
   const [selectedCourseId, setSelectedCourseId] = useState<string>('all');
@@ -44,14 +47,7 @@ export const AdminVideos: React.FC = () => {
 
   // View presentation state
   const [viewMode, setViewMode] = useState<'grouped' | 'table'>('grouped');
-  const [expandedCourses, setExpandedCourses] = useState<Record<string, boolean>>(() => {
-    // Expand first 2 courses by default
-    const initial: Record<string, boolean> = {};
-    storageService.getCourses().forEach((c, idx) => {
-      initial[c.id] = idx < 2;
-    });
-    return initial;
-  });
+  const [expandedCourses, setExpandedCourses] = useState<Record<string, boolean>>({});
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
 
   // Modals state
@@ -94,10 +90,81 @@ export const AdminVideos: React.FC = () => {
   });
   const [formError, setFormError] = useState<string | null>(null);
 
+  // Fetch live courses + modules + lessons from Neon PostgreSQL
+  const fetchLiveCourses = async () => {
+    try {
+      const token = localStorage.getItem('cakexperiment_auth_token');
+      const res = await fetch('/api/admin/courses', {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.courses)) {
+          setCourses(data.courses);
+          setExpandedCourses(prev => {
+            if (Object.keys(prev).length > 0) return prev;
+            const initial: Record<string, boolean> = {};
+            data.courses.forEach((c: Course, idx: number) => {
+              initial[c.id] = idx < 2;
+            });
+            return initial;
+          });
+          setSyncError(null);
+          return;
+        }
+      }
+    } catch (err) {
+      console.warn('Could not load live courses for Videos & Lessons:', err);
+      setCourses(prev => (prev.length > 0 ? prev : storageService.getCourses()));
+    } finally {
+      setLoadingCourses(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchLiveCourses();
+  }, []);
+
+  const persistCourseToDb = async (updatedCourse: Course) => {
+    const mods = updatedCourse.modules || [];
+    const totalLessons = mods.reduce((acc, m) => acc + (m.lessons?.length || 0), 0);
+    const computedDur = computeTotalCourseDuration(mods);
+    const payload = {
+      ...updatedCourse,
+      totalDuration: computedDur !== '0m' ? computedDur : updatedCourse.totalDuration,
+      moduleCount: mods.length,
+      modulesCount: mods.length,
+      lessonCount: totalLessons,
+      lessonsCount: totalLessons
+    };
+
+    setCourses(prev => prev.map(c => (c.id === updatedCourse.id ? payload : c)));
+
+    try {
+      const token = localStorage.getItem('cakexperiment_auth_token');
+      const res = await fetch(`/api/admin/courses/${encodeURIComponent(updatedCourse.id)}`, {
+        method: 'PUT',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify(payload)
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || `Failed to save changes (${res.status})`);
+      }
+      setSyncError(null);
+    } catch (err: any) {
+      setSyncError(err?.message || 'Failed to sync lesson changes to database.');
+    }
+  };
+
   // Reload courses helper
   const reloadData = () => {
-    const updated = storageService.getCourses();
-    setCourses(updated);
+    fetchLiveCourses();
   };
 
   // --- Dynamic Summary Metrics ---
@@ -364,7 +431,7 @@ export const AdminVideos: React.FC = () => {
     });
   };
 
-  const handleSaveLessonForm = (e: React.FormEvent) => {
+  const handleSaveLessonForm = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.title.trim()) {
       setFormError('Lesson title is required.');
@@ -375,45 +442,111 @@ export const AdminVideos: React.FC = () => {
       return;
     }
 
-    try {
-      storageService.saveLesson(formData.courseId, formData.moduleId, {
-        id: lessonFormModal?.lessonId,
-        title: formData.title,
-        description: formData.description,
-        videoReference: formData.videoReference,
-        duration: formData.duration,
-        isPreview: formData.isPreview,
-        status: formData.status
-      });
-
-      reloadData();
-      setLessonFormModal(null);
-    } catch (err: any) {
-      setFormError(err.message || 'Failed to save lesson');
+    const targetCourse = courses.find(c => c.id === formData.courseId);
+    if (!targetCourse) {
+      setFormError('Target course not found.');
+      return;
     }
+
+    const durSec = parseDurationToSeconds(formData.duration);
+    const lessonId = lessonFormModal?.lessonId || `les-${Date.now()}`;
+    let existingOrder = 1;
+
+    const nextModules = (targetCourse.modules || []).map((mod) => {
+      const remaining = (mod.lessons || []).filter((l) => {
+        if (l.id === lessonId) existingOrder = l.order;
+        return l.id !== lessonId;
+      });
+      return { ...mod, lessons: remaining };
+    });
+
+    const updatedCourse: Course = {
+      ...targetCourse,
+      modules: nextModules.map((mod) => {
+        if (mod.id !== formData.moduleId) return mod;
+        const origMod = (targetCourse.modules || []).find(m => m.id === mod.id);
+        const origLesson = origMod?.lessons?.find(l => l.id === lessonId);
+        const nextLesson: Lesson = {
+          ...(origLesson || {}),
+          id: lessonId,
+          moduleId: mod.id,
+          title: formData.title.trim(),
+          description: formData.description.trim(),
+          videoReference: formData.videoReference.trim(),
+          duration: formData.duration.trim(),
+          durationSeconds: durSec > 0 ? durSec : origLesson?.durationSeconds,
+          isPreview: formData.isPreview,
+          status: formData.status,
+          order: origLesson ? existingOrder : (mod.lessons?.length || 0) + 1
+        };
+        const merged = origLesson
+          ? (origMod?.lessons || []).map(l => (l.id === lessonId ? nextLesson : l))
+          : [...(mod.lessons || []), nextLesson];
+        return {
+          ...mod,
+          lessons: merged.map((l, idx) => ({ ...l, order: idx + 1 }))
+        };
+      })
+    };
+
+    setLessonFormModal(null);
+    await persistCourseToDb(updatedCourse);
   };
 
   // --- Lesson Reorder Handlers ---
-  const handleReorder = (
+  const handleReorder = async (
     courseId: string,
     moduleId: string,
     lessonId: string,
     direction: 'up' | 'down'
   ) => {
-    storageService.reorderLesson(courseId, moduleId, lessonId, direction);
-    reloadData();
+    const targetCourse = courses.find(c => c.id === courseId);
+    if (!targetCourse) return;
+
+    const updatedCourse: Course = {
+      ...targetCourse,
+      modules: (targetCourse.modules || []).map(mod => {
+        if (mod.id !== moduleId) return mod;
+        const list = [...(mod.lessons || [])];
+        const idx = list.findIndex(l => l.id === lessonId);
+        if (idx === -1) return mod;
+        const swapIdx = direction === 'up' ? idx - 1 : idx + 1;
+        if (swapIdx < 0 || swapIdx >= list.length) return mod;
+        [list[idx], list[swapIdx]] = [list[swapIdx], list[idx]];
+        return {
+          ...mod,
+          lessons: list.map((l, i) => ({ ...l, order: i + 1 }))
+        };
+      })
+    };
+
+    await persistCourseToDb(updatedCourse);
   };
 
   // --- Lesson Delete Handlers ---
-  const confirmDeleteLesson = () => {
+  const confirmDeleteLesson = async () => {
     if (!deleteConfirmModal) return;
-    storageService.deleteLesson(
-      deleteConfirmModal.courseId,
-      deleteConfirmModal.moduleId,
-      deleteConfirmModal.lessonId
-    );
-    reloadData();
+    const targetCourse = courses.find(c => c.id === deleteConfirmModal.courseId);
+    if (!targetCourse) {
+      setDeleteConfirmModal(null);
+      return;
+    }
+
+    const updatedCourse: Course = {
+      ...targetCourse,
+      modules: (targetCourse.modules || []).map(mod => {
+        if (mod.id !== deleteConfirmModal.moduleId) return mod;
+        return {
+          ...mod,
+          lessons: (mod.lessons || [])
+            .filter(l => l.id !== deleteConfirmModal.lessonId)
+            .map((l, i) => ({ ...l, order: i + 1 }))
+        };
+      })
+    };
+
     setDeleteConfirmModal(null);
+    await persistCourseToDb(updatedCourse);
   };
 
   // Helper to copy video link
@@ -1264,10 +1397,21 @@ export const AdminVideos: React.FC = () => {
                           Add curriculum modules to begin organizing lessons and video streams.
                         </p>
                         <button
-                          onClick={() => {
-                            const mod = storageService.addModule(course.id, 'Module 1: Foundations & Preparation');
-                            reloadData();
-                            if (mod) openAddLessonModal(course.id, mod.id);
+                          onClick={async () => {
+                            const newMod: Module = {
+                              id: `mod-${Date.now()}`,
+                              courseId: course.id,
+                              title: 'Module 1: Foundations & Preparation',
+                              description: '',
+                              order: (course.modules?.length || 0) + 1,
+                              lessons: []
+                            };
+                            const updatedCourse: Course = {
+                              ...course,
+                              modules: [...(course.modules || []), newMod]
+                            };
+                            await persistCourseToDb(updatedCourse);
+                            openAddLessonModal(course.id, newMod.id);
                           }}
                           className="btn btn-primary btn-sm"
                         >

@@ -1871,22 +1871,74 @@ async function handleAdminListCourses(req: IncomingMessage, res: ServerResponse)
   }
 
   const sql = getDb();
-  const rows = await sql`
-    SELECT id, title, slug, tag, short_description, description, thumbnail, image, preview_media,
-           category_id, category_name, instructor_name, instructor_avatar, skill_level,
-           price, original_price, rating, reviews_count, status, featured, total_duration,
-           modules_count, lessons_count, created_at, updated_at
-    FROM courses
-    ORDER BY created_at DESC;
-  `;
+  const [rows, modRows, lesRows] = await Promise.all([
+    sql`
+      SELECT id, title, slug, tag, short_description, description, thumbnail, image, preview_media,
+             category_id, category_name, instructor_name, instructor_avatar, skill_level,
+             price, original_price, rating, reviews_count, status, featured, total_duration,
+             modules_count, lessons_count, created_at, updated_at
+      FROM courses
+      ORDER BY created_at DESC;
+    `,
+    sql`
+      SELECT id, course_id, title, description, order_num
+      FROM modules
+      ORDER BY order_num ASC;
+    `,
+    sql`
+      SELECT id, module_id, course_id, title, description, video_reference, duration, is_preview,
+             status, order_num, drive_file_id, video_filename, video_size
+      FROM lessons
+      ORDER BY order_num ASC;
+    `
+  ]);
+
+  const lessonsByMod = new Map<string, any[]>();
+  for (const l of lesRows) {
+    const formatted = {
+      id: l.id,
+      moduleId: l.module_id,
+      title: l.title,
+      description: l.description || '',
+      videoReference: l.video_reference || '',
+      duration: l.duration || '15:00',
+      isPreview: Boolean(l.is_preview),
+      status: l.status || 'published',
+      order: Number(l.order_num || 1),
+      driveFileId: l.drive_file_id || undefined,
+      videoFilename: l.video_filename || undefined,
+      videoSize: l.video_size ? Number(l.video_size) : undefined
+    };
+    const arr = lessonsByMod.get(l.module_id) || [];
+    arr.push(formatted);
+    lessonsByMod.set(l.module_id, arr);
+  }
+
+  const modulesByCourse = new Map<string, any[]>();
+  for (const m of modRows) {
+    const formattedMod = {
+      id: m.id,
+      courseId: m.course_id,
+      title: m.title,
+      description: m.description || '',
+      order: Number(m.order_num || 1),
+      lessons: lessonsByMod.get(m.id) || []
+    };
+    const arr = modulesByCourse.get(m.course_id) || [];
+    arr.push(formattedMod);
+    modulesByCourse.set(m.course_id, arr);
+  }
 
   const courses = rows.map((c: any) => {
     const ratingNum = Number(c.rating) || 4.9;
     const priceNum = Number(c.price) || 499;
     const originalPriceNum = Number(c.original_price) || 1499;
     const reviewsNum = Number(c.reviews_count) || 0;
-    const modCount = c.modules_count !== null && c.modules_count !== undefined ? Number(c.modules_count) : 0;
-    const lesCount = c.lessons_count !== null && c.lessons_count !== undefined ? Number(c.lessons_count) : 0;
+    const courseModules = modulesByCourse.get(c.id) || [];
+    const modCount = courseModules.length > 0 ? courseModules.length : (c.modules_count !== null && c.modules_count !== undefined ? Number(c.modules_count) : 0);
+    const lesCount = courseModules.length > 0
+      ? courseModules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0)
+      : (c.lessons_count !== null && c.lessons_count !== undefined ? Number(c.lessons_count) : 0);
 
     return {
       ...c,
@@ -1913,7 +1965,8 @@ async function handleAdminListCourses(req: IncomingMessage, res: ServerResponse)
       instructor_name: 'Chef Anisha Arthur',
       instructorAvatar: '/images/chef-anisha.jpg',
       instructor_avatar: '/images/chef-anisha.jpg',
-      instructorBio: 'Founder, Executive Pastry Chef & Creative Director at Cakexperiment.'
+      instructorBio: 'Founder, Executive Pastry Chef & Creative Director at Cakexperiment.',
+      modules: courseModules
     };
   });
 
@@ -2115,6 +2168,8 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
 
     if (validLesIds.length > 0) {
       await sql`DELETE FROM lessons WHERE module_id = ${modId} AND NOT (id = ANY(${validLesIds}));`;
+    } else {
+      await sql`DELETE FROM lessons WHERE module_id = ${modId};`;
     }
   }
 
