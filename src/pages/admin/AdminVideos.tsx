@@ -84,6 +84,9 @@ export const AdminVideos: React.FC = () => {
     courseId: '',
     moduleId: '',
     videoReference: '',
+    driveFileId: '' as string | undefined,
+    videoFilename: '' as string | undefined,
+    videoSize: undefined as number | undefined,
     duration: '',
     isPreview: false,
     status: 'published' as 'published' | 'draft'
@@ -394,6 +397,9 @@ export const AdminVideos: React.FC = () => {
       courseId,
       moduleId,
       videoReference: '',
+      driveFileId: undefined,
+      videoFilename: undefined,
+      videoSize: undefined,
       duration: '15:00',
       isPreview: false,
       status: 'published'
@@ -416,6 +422,9 @@ export const AdminVideos: React.FC = () => {
       courseId: course.id,
       moduleId: module.id,
       videoReference: lesson.videoReference || '',
+      driveFileId: lesson.driveFileId,
+      videoFilename: lesson.videoFilename,
+      videoSize: lesson.videoSize,
       duration: lesson.duration || '12:00',
       isPreview: lesson.isPreview,
       status: lesson.status || 'published'
@@ -473,6 +482,9 @@ export const AdminVideos: React.FC = () => {
           title: formData.title.trim(),
           description: formData.description.trim(),
           videoReference: formData.videoReference.trim(),
+          driveFileId: formData.driveFileId,
+          videoFilename: formData.videoFilename,
+          videoSize: formData.videoSize,
           duration: formData.duration.trim(),
           durationSeconds: durSec > 0 ? durSec : origLesson?.durationSeconds,
           isPreview: formData.isPreview,
@@ -2546,15 +2558,24 @@ export const AdminVideos: React.FC = () => {
                     onDurationDetected={(formattedDuration) => {
                       setFormData(prev => ({ ...prev, duration: formattedDuration }));
                     }}
-                    onVideoUploaded={(streamUrl, _filename, _sizeBytes, durationFormatted) => {
+                    onVideoUploaded={(streamUrl, filename, sizeBytes, durationFormatted, _durationSeconds, driveFileId) => {
                       setFormData(prev => ({
                         ...prev,
                         videoReference: streamUrl,
+                        driveFileId: driveFileId || prev.driveFileId,
+                        videoFilename: filename,
+                        videoSize: sizeBytes,
                         ...(durationFormatted ? { duration: durationFormatted } : {})
                       }));
                     }}
                     onVideoRemoved={() => {
-                      setFormData(prev => ({ ...prev, videoReference: '' }));
+                      setFormData(prev => ({
+                        ...prev,
+                        videoReference: '',
+                        driveFileId: undefined,
+                        videoFilename: undefined,
+                        videoSize: undefined
+                      }));
                     }}
                   />
 

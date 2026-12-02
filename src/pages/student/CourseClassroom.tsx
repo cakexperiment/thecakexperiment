@@ -75,7 +75,12 @@ export const CourseClassroom: React.FC = () => {
               lessons: (m.lessons || []).map((l: any, lIdx: number) => ({
                 ...l,
                 order: l.order || l.order_num || lIdx + 1,
-                videoReference: l.videoReference || l.video_reference || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
+                videoReference:
+                  l.videoReference ||
+                  l.video_reference ||
+                  (l.driveFileId || l.drive_file_id
+                    ? `/api/videos/stream/${l.id}`
+                    : 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4'),
                 isPreview: l.isPreview !== undefined ? l.isPreview : Boolean(l.is_preview)
               }))
             }))
@@ -339,7 +344,7 @@ export const CourseClassroom: React.FC = () => {
               }}
             >
               <video
-                key={activeLesson.videoReference || (activeLesson as any).video_reference || activeLesson.id}
+                key={`${activeLesson.id}-${activeLesson.videoReference || (activeLesson as any).video_reference || ''}-${(activeLesson as any).driveFileId || (activeLesson as any).drive_file_id || ''}`}
                 controls
                 autoPlay
                 poster={course.thumbnail || (course as any).image}
@@ -347,7 +352,8 @@ export const CourseClassroom: React.FC = () => {
                   const token = localStorage.getItem('cakexperiment_auth_token');
                   const raw = activeLesson.videoReference || (activeLesson as any).video_reference || ((activeLesson as any).driveFileId || (activeLesson as any).drive_file_id ? `/api/videos/stream/${activeLesson.id}` : '');
                   if (raw && raw.startsWith('/api/videos/stream/') && token && !raw.includes('token=')) {
-                    return `${raw}?token=${encodeURIComponent(token)}`;
+                    const sep = raw.includes('?') ? '&' : '?';
+                    return `${raw}${sep}token=${encodeURIComponent(token)}`;
                   }
                   return raw || 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4';
                 })()}

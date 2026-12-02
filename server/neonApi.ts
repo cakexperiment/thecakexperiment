@@ -2183,9 +2183,14 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
       const lesVideoFilename = les.videoFilename || les.video_filename || null;
       const lesVideoSize = les.videoSize || les.video_size ? Number(les.videoSize || les.video_size) : null;
 
+      const isStreamRef = typeof lesVideo === 'string' && lesVideo.startsWith('/api/videos/stream/');
+      const effectiveDriveId = isStreamRef ? lesDriveFileId : null;
+      const effectiveFilename = isStreamRef ? lesVideoFilename : null;
+      const effectiveSize = isStreamRef ? lesVideoSize : null;
+
       await sql`
         INSERT INTO lessons (id, module_id, course_id, title, description, video_reference, duration, is_preview, status, order_num, drive_file_id, video_filename, video_size)
-        VALUES (${lesId}, ${modId}, ${courseId}, ${lesTitle}, ${lesDesc}, ${lesVideo}, ${lesDuration}, ${lesIsPreview}, 'published', ${lesOrder}, ${lesDriveFileId}, ${lesVideoFilename}, ${lesVideoSize})
+        VALUES (${lesId}, ${modId}, ${courseId}, ${lesTitle}, ${lesDesc}, ${lesVideo}, ${lesDuration}, ${lesIsPreview}, 'published', ${lesOrder}, ${effectiveDriveId}, ${effectiveFilename}, ${effectiveSize})
         ON CONFLICT (id) DO UPDATE SET
           title = EXCLUDED.title,
           description = EXCLUDED.description,
@@ -2193,9 +2198,18 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
           duration = EXCLUDED.duration,
           is_preview = EXCLUDED.is_preview,
           order_num = EXCLUDED.order_num,
-          drive_file_id = COALESCE(EXCLUDED.drive_file_id, lessons.drive_file_id),
-          video_filename = COALESCE(EXCLUDED.video_filename, lessons.video_filename),
-          video_size = COALESCE(EXCLUDED.video_size, lessons.video_size);
+          drive_file_id = CASE
+            WHEN EXCLUDED.video_reference LIKE '/api/videos/stream/%' THEN COALESCE(EXCLUDED.drive_file_id, lessons.drive_file_id)
+            ELSE NULL
+          END,
+          video_filename = CASE
+            WHEN EXCLUDED.video_reference LIKE '/api/videos/stream/%' THEN COALESCE(EXCLUDED.video_filename, lessons.video_filename)
+            ELSE NULL
+          END,
+          video_size = CASE
+            WHEN EXCLUDED.video_reference LIKE '/api/videos/stream/%' THEN COALESCE(EXCLUDED.video_size, lessons.video_size)
+            ELSE NULL
+          END;
       `;
     }
 

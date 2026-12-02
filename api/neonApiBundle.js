@@ -60831,7 +60831,15 @@ async function handleUploadChunk(req, res, parsedUrl) {
     const fileData = await driveRes.json();
     const driveFileId = fileData.id;
     const sql = getDb();
-    const streamReference = `/api/videos/stream/${session.lessonId}`;
+    let oldDriveFileId = null;
+    try {
+      const prevRows = await sql`SELECT drive_file_id FROM lessons WHERE id = ${session.lessonId} LIMIT 1;`;
+      if (prevRows.length > 0 && prevRows[0].drive_file_id && prevRows[0].drive_file_id !== driveFileId) {
+        oldDriveFileId = prevRows[0].drive_file_id;
+      }
+    } catch {
+    }
+    const streamReference = `/api/videos/stream/${session.lessonId}?v=${Date.now()}`;
     await sql`
       UPDATE lessons
       SET drive_file_id = ${driveFileId},
@@ -60842,6 +60850,17 @@ async function handleUploadChunk(req, res, parsedUrl) {
           video_uploaded_at = NOW()
       WHERE id = ${session.lessonId};
     `;
+    if (oldDriveFileId) {
+      try {
+        const { accessToken } = await getValidDriveAccessToken();
+        await fetch(`${GOOGLE_DRIVE_API}/files/${oldDriveFileId}`, {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+      } catch (delErr) {
+        console.warn("Could not delete previous Drive video on replace:", delErr);
+      }
+    }
     activeUploadSessions.delete(sessionId);
     try {
       await sql`DELETE FROM drive_upload_sessions WHERE id = ${sessionId};`;
@@ -60957,7 +60976,7 @@ async function handleVideoStream(req, res, lessonId, getAuthenticatedUser2) {
     res.statusCode = driveRes.statusCode || 200;
     res.setHeader("Content-Type", driveRes.headers["content-type"] || lesson.video_mime || "video/mp4");
     res.setHeader("Accept-Ranges", "bytes");
-    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
     if (driveRes.headers["content-range"]) {
       res.setHeader("Content-Range", driveRes.headers["content-range"]);
     }
@@ -62785,9 +62804,13 @@ async function handleAdminSaveCourse(targetCourseId, req, res) {
       const lesDriveFileId = les.driveFileId || les.drive_file_id || null;
       const lesVideoFilename = les.videoFilename || les.video_filename || null;
       const lesVideoSize = les.videoSize || les.video_size ? Number(les.videoSize || les.video_size) : null;
+      const isStreamRef = typeof lesVideo === "string" && lesVideo.startsWith("/api/videos/stream/");
+      const effectiveDriveId = isStreamRef ? lesDriveFileId : null;
+      const effectiveFilename = isStreamRef ? lesVideoFilename : null;
+      const effectiveSize = isStreamRef ? lesVideoSize : null;
       await sql`
         INSERT INTO lessons (id, module_id, course_id, title, description, video_reference, duration, is_preview, status, order_num, drive_file_id, video_filename, video_size)
-        VALUES (${lesId}, ${modId}, ${courseId}, ${lesTitle}, ${lesDesc}, ${lesVideo}, ${lesDuration}, ${lesIsPreview}, 'published', ${lesOrder}, ${lesDriveFileId}, ${lesVideoFilename}, ${lesVideoSize})
+        VALUES (${lesId}, ${modId}, ${courseId}, ${lesTitle}, ${lesDesc}, ${lesVideo}, ${lesDuration}, ${lesIsPreview}, 'published', ${lesOrder}, ${effectiveDriveId}, ${effectiveFilename}, ${effectiveSize})
         ON CONFLICT (id) DO UPDATE SET
           title = EXCLUDED.title,
           description = EXCLUDED.description,
@@ -62795,9 +62818,18 @@ async function handleAdminSaveCourse(targetCourseId, req, res) {
           duration = EXCLUDED.duration,
           is_preview = EXCLUDED.is_preview,
           order_num = EXCLUDED.order_num,
-          drive_file_id = COALESCE(EXCLUDED.drive_file_id, lessons.drive_file_id),
-          video_filename = COALESCE(EXCLUDED.video_filename, lessons.video_filename),
-          video_size = COALESCE(EXCLUDED.video_size, lessons.video_size);
+          drive_file_id = CASE
+            WHEN EXCLUDED.video_reference LIKE '/api/videos/stream/%' THEN COALESCE(EXCLUDED.drive_file_id, lessons.drive_file_id)
+            ELSE NULL
+          END,
+          video_filename = CASE
+            WHEN EXCLUDED.video_reference LIKE '/api/videos/stream/%' THEN COALESCE(EXCLUDED.video_filename, lessons.video_filename)
+            ELSE NULL
+          END,
+          video_size = CASE
+            WHEN EXCLUDED.video_reference LIKE '/api/videos/stream/%' THEN COALESCE(EXCLUDED.video_size, lessons.video_size)
+            ELSE NULL
+          END;
       `;
     }
     if (validLesIds.length > 0) {

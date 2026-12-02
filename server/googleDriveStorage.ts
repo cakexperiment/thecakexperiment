@@ -692,9 +692,17 @@ export async function handleUploadChunk(
     const fileData = (await driveRes.json()) as { id: string; name: string; size?: string };
     const driveFileId = fileData.id;
 
-    // Save metadata in Neon PostgreSQL database
+    // Save metadata in Neon PostgreSQL database and delete any previous Drive file for this lesson
     const sql = getDb();
-    const streamReference = `/api/videos/stream/${session.lessonId}`;
+    let oldDriveFileId: string | null = null;
+    try {
+      const prevRows = await sql`SELECT drive_file_id FROM lessons WHERE id = ${session.lessonId} LIMIT 1;`;
+      if (prevRows.length > 0 && prevRows[0].drive_file_id && prevRows[0].drive_file_id !== driveFileId) {
+        oldDriveFileId = prevRows[0].drive_file_id;
+      }
+    } catch {}
+
+    const streamReference = `/api/videos/stream/${session.lessonId}?v=${Date.now()}`;
 
     await sql`
       UPDATE lessons
@@ -706,6 +714,19 @@ export async function handleUploadChunk(
           video_uploaded_at = NOW()
       WHERE id = ${session.lessonId};
     `;
+
+    // Best-effort delete previous Google Drive video so replaced videos don't linger
+    if (oldDriveFileId) {
+      try {
+        const { accessToken } = await getValidDriveAccessToken();
+        await fetch(`${GOOGLE_DRIVE_API}/files/${oldDriveFileId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${accessToken}` }
+        });
+      } catch (delErr) {
+        console.warn('Could not delete previous Drive video on replace:', delErr);
+      }
+    }
 
     // Clean up active session
     activeUploadSessions.delete(sessionId);
@@ -866,10 +887,10 @@ export async function handleVideoStream(
     // Forward status code (200 OK or 206 Partial Content)
     res.statusCode = driveRes.statusCode || 200;
 
-    // Set streaming headers
+    // Set streaming headers (no-store prevents stale cached video after replacement)
     res.setHeader('Content-Type', driveRes.headers['content-type'] || lesson.video_mime || 'video/mp4');
     res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', 'private, max-age=3600');
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
 
     if (driveRes.headers['content-range']) {
       res.setHeader('Content-Range', driveRes.headers['content-range']);

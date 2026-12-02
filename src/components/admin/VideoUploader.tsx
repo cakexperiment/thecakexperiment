@@ -12,7 +12,8 @@ interface VideoUploaderProps {
     filename: string,
     sizeBytes: number,
     durationFormatted?: string,
-    durationSeconds?: number
+    durationSeconds?: number,
+    driveFileId?: string
   ) => void;
   onVideoRemoved: () => void;
   onDurationDetected?: (formattedDuration: string, durationSeconds: number) => void;
@@ -186,11 +187,12 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
               setBytesUploaded(totalSize);
               setUploadStatus('success');
               onVideoUploaded(
-                chunkData.videoReference,
+                chunkData.videoReference || chunkData.streamUrl,
                 file.name,
                 totalSize,
                 detectedMeta?.formatted,
-                detectedMeta?.seconds
+                detectedMeta?.seconds,
+                chunkData.driveFileId
               );
               return;
             }
