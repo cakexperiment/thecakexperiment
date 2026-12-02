@@ -42,13 +42,20 @@ export const CertificateModal: React.FC<CertificateModalProps> = ({
 
   // Redraw certificate live on canvas whenever student name or title changes
   useEffect(() => {
+    let cancelled = false;
     if (isOpen && canvasRef.current) {
-      drawCertificateToCanvas(canvasRef.current, {
+      const targetCanvas = canvasRef.current;
+      void drawCertificateToCanvas(targetCanvas, {
         studentName: studentName.trim() || 'Your Full Name',
         courseTitle,
         certificateId: certId
+      }).then(() => {
+        if (cancelled) return;
       });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, studentName, courseTitle, certId]);
 
   if (!isOpen) return null;
