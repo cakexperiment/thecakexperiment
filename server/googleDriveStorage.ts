@@ -895,8 +895,23 @@ export async function handleVideoStream(
     method: 'GET',
     headers: driveHeaders
   }, (driveRes) => {
+    const status = driveRes.statusCode || 200;
+    if (status >= 400) {
+      let errBody = '';
+      driveRes.on('data', c => { errBody += c; });
+      driveRes.on('end', () => {
+        console.error('Google Drive stream rejected:', status, errBody.slice(0, 300));
+        if (!res.headersSent) {
+          res.statusCode = 502;
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify({ error: 'Video stream temporarily unavailable from Google Drive.' }));
+        }
+      });
+      return;
+    }
+
     // Forward status code (200 OK or 206 Partial Content)
-    res.statusCode = driveRes.statusCode || 200;
+    res.statusCode = status;
 
     // Set streaming headers (no-store prevents stale cached video after replacement)
     res.setHeader('Content-Type', driveRes.headers['content-type'] || lesson.video_mime || 'video/mp4');

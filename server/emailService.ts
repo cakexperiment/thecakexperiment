@@ -219,6 +219,41 @@ export async function dispatchEmailAsync(payload: EmailPayload): Promise<void> {
   }
 }
 
+export function generatePasswordResetOtpEmail(
+  toEmail: string,
+  userName: string,
+  otpCode: string
+): EmailPayload {
+  const safeName = (userName || 'Baker').trim();
+  const bodyHtml = `
+    <h2 style="margin:0 0 12px 0;font-size:20px;color:#222222;">Password Reset Verification Code</h2>
+    <p style="margin:0 0 12px 0;">Hello ${escapeHtml(safeName)},</p>
+    <p style="margin:0 0 16px 0;">We received a request to reset or create the password for your Cakexperiment account (${escapeHtml(toEmail)}).</p>
+    <div style="margin:20px 0;padding:18px 20px;background-color:#FFF8F5;border:1.5px dashed #A95768;border-radius:10px;text-align:center;">
+      <div style="font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:#7E5F65;margin-bottom:6px;font-weight:600;">Your 6-Digit OTP Code</div>
+      <div style="font-size:30px;font-weight:700;letter-spacing:6px;color:#57333A;font-family:monospace;">${escapeHtml(otpCode)}</div>
+      <div style="font-size:12px;color:#9B8287;margin-top:6px;">Valid for 10 minutes</div>
+    </div>
+    <p style="margin:0;color:#666666;font-size:13px;">If you did not request this code, you can safely ignore this email.</p>
+  `;
+
+  const text = [
+    `Hello ${safeName},`,
+    '',
+    `Your Cakexperiment password reset OTP is: ${otpCode}`,
+    'This code is valid for 10 minutes.',
+    '',
+    'If you did not request this, you can safely ignore this email.'
+  ].join('\n');
+
+  return {
+    to: toEmail,
+    subject: `${otpCode} is your Cakexperiment password reset OTP`,
+    text,
+    html: buildBrandedHtml('Password Reset OTP — Cakexperiment', `Your OTP code is ${otpCode}`, bodyHtml)
+  };
+}
+
 // ---------------------------------------------------------------------------
 // 1. WELCOME GREETING ON FIRST USER SIGN UP
 // ---------------------------------------------------------------------------

@@ -57620,6 +57620,34 @@ async function dispatchEmailAsync(payload) {
     console.warn("[Email Dispatch Error]", err?.message || err);
   }
 }
+function generatePasswordResetOtpEmail(toEmail, userName, otpCode) {
+  const safeName = (userName || "Baker").trim();
+  const bodyHtml = `
+    <h2 style="margin:0 0 12px 0;font-size:20px;color:#222222;">Password Reset Verification Code</h2>
+    <p style="margin:0 0 12px 0;">Hello ${escapeHtml(safeName)},</p>
+    <p style="margin:0 0 16px 0;">We received a request to reset or create the password for your Cakexperiment account (${escapeHtml(toEmail)}).</p>
+    <div style="margin:20px 0;padding:18px 20px;background-color:#FFF8F5;border:1.5px dashed #A95768;border-radius:10px;text-align:center;">
+      <div style="font-size:12px;text-transform:uppercase;letter-spacing:1.5px;color:#7E5F65;margin-bottom:6px;font-weight:600;">Your 6-Digit OTP Code</div>
+      <div style="font-size:30px;font-weight:700;letter-spacing:6px;color:#57333A;font-family:monospace;">${escapeHtml(otpCode)}</div>
+      <div style="font-size:12px;color:#9B8287;margin-top:6px;">Valid for 10 minutes</div>
+    </div>
+    <p style="margin:0;color:#666666;font-size:13px;">If you did not request this code, you can safely ignore this email.</p>
+  `;
+  const text = [
+    `Hello ${safeName},`,
+    "",
+    `Your Cakexperiment password reset OTP is: ${otpCode}`,
+    "This code is valid for 10 minutes.",
+    "",
+    "If you did not request this, you can safely ignore this email."
+  ].join("\n");
+  return {
+    to: toEmail,
+    subject: `${otpCode} is your Cakexperiment password reset OTP`,
+    text,
+    html: buildBrandedHtml("Password Reset OTP \u2014 Cakexperiment", `Your OTP code is ${otpCode}`, bodyHtml)
+  };
+}
 function generateWelcomeEmail(to2, name2) {
   const baseUrl = getAppBaseUrl();
   const safeName = name2 || "Baker";
@@ -61004,7 +61032,23 @@ async function handleVideoStream(req, res, lessonId, getAuthenticatedUser2) {
     method: "GET",
     headers: driveHeaders
   }, (driveRes) => {
-    res.statusCode = driveRes.statusCode || 200;
+    const status = driveRes.statusCode || 200;
+    if (status >= 400) {
+      let errBody = "";
+      driveRes.on("data", (c5) => {
+        errBody += c5;
+      });
+      driveRes.on("end", () => {
+        console.error("Google Drive stream rejected:", status, errBody.slice(0, 300));
+        if (!res.headersSent) {
+          res.statusCode = 502;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ error: "Video stream temporarily unavailable from Google Drive." }));
+        }
+      });
+      return;
+    }
+    res.statusCode = status;
     res.setHeader("Content-Type", driveRes.headers["content-type"] || lesson.video_mime || "video/mp4");
     res.setHeader("Accept-Ranges", "bytes");
     res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
@@ -61249,6 +61293,18 @@ async function handleNeonApi(req, res, next) {
     }
     if (pathname === "/api/auth/signout" && req.method === "POST") {
       await handleSignOut(req, res);
+      return;
+    }
+    if (pathname === "/api/auth/forgot-password/send-otp" && req.method === "POST") {
+      await handleForgotPasswordSendOtp(req, res);
+      return;
+    }
+    if (pathname === "/api/auth/forgot-password/verify-otp" && req.method === "POST") {
+      await handleForgotPasswordVerifyOtp(req, res);
+      return;
+    }
+    if (pathname === "/api/auth/forgot-password/reset-password" && req.method === "POST") {
+      await handleForgotPasswordResetPassword(req, res);
       return;
     }
     if (pathname === "/api/user/profile" && req.method === "GET") {
@@ -61496,10 +61552,16 @@ async function handleSignUp(req, res) {
   const cleanEmail = String(email).trim().toLowerCase();
   const cleanName = String(name2).trim();
   const sql = getDb();
-  const existing = await sql`SELECT id FROM users WHERE LOWER(email) = LOWER(${cleanEmail});`;
+  const existing = await sql`SELECT id, google_id, password_hash FROM users WHERE LOWER(email) = LOWER(${cleanEmail});`;
   if (existing.length > 0) {
     res.statusCode = 409;
-    res.end(JSON.stringify({ error: "An account with this email address already exists." }));
+    if (!existing[0].password_hash && existing[0].google_id) {
+      res.end(JSON.stringify({
+        error: "This email is already registered via Google Sign-In. Please click 'Continue with Google' or use 'Forgot password?' to set a password."
+      }));
+    } else {
+      res.end(JSON.stringify({ error: "An account with this email address already exists." }));
+    }
     return;
   }
   const userId = `usr_${Date.now()}_${crypto13.randomBytes(4).toString("hex")}`;
@@ -61560,7 +61622,7 @@ async function handleSignIn(req, res) {
   }
   const sql = getDb();
   const users = await sql`
-    SELECT id, name, email, password_hash, role, email_verified
+    SELECT id, name, email, password_hash, role, status, email_verified, google_id
     FROM users
     WHERE LOWER(email) = LOWER(${cleanEmail});
   `;
@@ -61571,6 +61633,18 @@ async function handleSignIn(req, res) {
     return;
   }
   const user = users[0];
+  if (user.status && user.status !== "active") {
+    res.statusCode = 403;
+    res.end(JSON.stringify({ error: "Your account has been suspended. Please contact support." }));
+    return;
+  }
+  if (!user.password_hash) {
+    res.statusCode = 401;
+    res.end(JSON.stringify({
+      error: "This account was created via Google Sign-In and doesn't have a password yet. Click 'Continue with Google' or use 'Forgot password?' to set one."
+    }));
+    return;
+  }
   const isValid = verifyPassword(password, user.password_hash);
   if (!isValid) {
     recordFailedLogin(cleanEmail);
@@ -61664,6 +61738,173 @@ async function handleSignOut(req, res) {
   res.setHeader("Set-Cookie", "cakexperiment_session=; HttpOnly; Path=/; Max-Age=0");
   res.statusCode = 200;
   res.end(JSON.stringify({ success: true, message: "Signed out successfully." }));
+}
+async function ensurePasswordResetOtpTable() {
+  const sql = getDb();
+  await sql`
+    CREATE TABLE IF NOT EXISTS password_reset_otps (
+      id TEXT PRIMARY KEY,
+      email TEXT NOT NULL,
+      otp_hash TEXT NOT NULL,
+      attempts INTEGER NOT NULL DEFAULT 0,
+      verified BOOLEAN NOT NULL DEFAULT FALSE,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `;
+}
+function hashOtpCode(email, otp) {
+  return crypto13.createHash("sha256").update(`${otp.trim()}:${email.trim().toLowerCase()}`).digest("hex");
+}
+async function handleForgotPasswordSendOtp(req, res) {
+  const data = await readJsonBody(req);
+  const cleanEmail = String(data.email || "").trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Please enter a valid registered email address." }));
+    return;
+  }
+  const sql = getDb();
+  const users = await sql`
+    SELECT id, name, email, status
+    FROM users
+    WHERE LOWER(email) = LOWER(${cleanEmail})
+    LIMIT 1;
+  `;
+  if (users.length === 0) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: "No account found with this email address." }));
+    return;
+  }
+  const user = users[0];
+  if (user.status && user.status !== "active") {
+    res.statusCode = 403;
+    res.end(JSON.stringify({ error: "This account has been suspended. Please contact support." }));
+    return;
+  }
+  await ensurePasswordResetOtpTable();
+  await sql`DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(${cleanEmail});`;
+  const otpCode = String(crypto13.randomInt(1e5, 1e6));
+  const otpHash = hashOtpCode(cleanEmail, otpCode);
+  const otpId = `otp_${Date.now()}_${crypto13.randomBytes(4).toString("hex")}`;
+  const expiresAt = new Date(Date.now() + 10 * 60 * 1e3).toISOString();
+  await sql`
+    INSERT INTO password_reset_otps (id, email, otp_hash, attempts, verified, expires_at)
+    VALUES (${otpId}, ${cleanEmail}, ${otpHash}, 0, FALSE, ${expiresAt});
+  `;
+  const emailResult = await sendTransactionalEmail(
+    generatePasswordResetOtpEmail(user.email, user.name, otpCode)
+  );
+  if (!emailResult.sent) {
+    res.statusCode = 500;
+    res.end(JSON.stringify({ error: emailResult.reason || "Failed to send OTP email. Please try again." }));
+    return;
+  }
+  res.statusCode = 200;
+  res.end(JSON.stringify({ success: true, message: `A 6-digit OTP has been sent to ${cleanEmail}.` }));
+}
+async function handleForgotPasswordVerifyOtp(req, res) {
+  const data = await readJsonBody(req);
+  const cleanEmail = String(data.email || "").trim().toLowerCase();
+  const otp = String(data.otp || "").trim();
+  if (!cleanEmail || !/^\d{6}$/.test(otp)) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Please enter a valid email and 6-digit OTP." }));
+    return;
+  }
+  await ensurePasswordResetOtpTable();
+  const sql = getDb();
+  const rows = await sql`
+    SELECT id, otp_hash, attempts, expires_at
+    FROM password_reset_otps
+    WHERE LOWER(email) = LOWER(${cleanEmail})
+    ORDER BY created_at DESC
+    LIMIT 1;
+  `;
+  if (rows.length === 0) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "No active OTP found. Please request a new OTP." }));
+    return;
+  }
+  const record = rows[0];
+  if (new Date(record.expires_at).getTime() <= Date.now()) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "This OTP has expired. Please request a new OTP." }));
+    return;
+  }
+  if (Number(record.attempts) >= 5) {
+    res.statusCode = 429;
+    res.end(JSON.stringify({ error: "Too many invalid OTP attempts. Please request a new OTP." }));
+    return;
+  }
+  if (hashOtpCode(cleanEmail, otp) !== record.otp_hash) {
+    await sql`UPDATE password_reset_otps SET attempts = attempts + 1 WHERE id = ${record.id};`;
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Incorrect OTP. Please check your email and try again." }));
+    return;
+  }
+  await sql`UPDATE password_reset_otps SET verified = TRUE WHERE id = ${record.id};`;
+  res.statusCode = 200;
+  res.end(JSON.stringify({ success: true, verified: true }));
+}
+async function handleForgotPasswordResetPassword(req, res) {
+  const data = await readJsonBody(req);
+  const cleanEmail = String(data.email || "").trim().toLowerCase();
+  const otp = String(data.otp || "").trim();
+  const newPassword = String(data.newPassword || "");
+  const confirmPassword = String(data.confirmPassword || "");
+  if (!cleanEmail || !/^\d{6}$/.test(otp)) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Invalid OTP verification session. Please restart password reset." }));
+    return;
+  }
+  if (newPassword.length < 6) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Password must be at least 6 characters long." }));
+    return;
+  }
+  if (confirmPassword && newPassword !== confirmPassword) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Passwords do not match." }));
+    return;
+  }
+  await ensurePasswordResetOtpTable();
+  const sql = getDb();
+  const rows = await sql`
+    SELECT id, otp_hash, attempts, verified, expires_at
+    FROM password_reset_otps
+    WHERE LOWER(email) = LOWER(${cleanEmail})
+    ORDER BY created_at DESC
+    LIMIT 1;
+  `;
+  if (rows.length === 0) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "OTP session not found. Please request a new OTP." }));
+    return;
+  }
+  const record = rows[0];
+  if (new Date(record.expires_at).getTime() <= Date.now()) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "OTP expired. Please request a new OTP." }));
+    return;
+  }
+  if (Number(record.attempts) >= 5 || hashOtpCode(cleanEmail, otp) !== record.otp_hash) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Invalid OTP. Please verify your OTP again." }));
+    return;
+  }
+  const newHash = hashPassword(newPassword);
+  await sql`
+    UPDATE users
+    SET password_hash = ${newHash},
+        email_verified = TRUE,
+        updated_at = NOW()
+    WHERE LOWER(email) = LOWER(${cleanEmail});
+  `;
+  await sql`DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(${cleanEmail});`;
+  loginRateLimitMap.delete(cleanEmail);
+  res.statusCode = 200;
+  res.end(JSON.stringify({ success: true, message: "Your password has been updated. You can now sign in with your email and new password." }));
 }
 async function handleUserProfile(req, res) {
   const session = await getAuthenticatedUser(req);

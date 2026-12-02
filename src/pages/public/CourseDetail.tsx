@@ -47,6 +47,38 @@ export const CourseDetail: React.FC = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [purchaseSuccess, setPurchaseSuccess] = useState(false);
 
+  const resolvePreviewStreamUrl = (rawUrl?: string, lessonId?: string, driveFileId?: string): string => {
+    const base =
+      (rawUrl && rawUrl.trim()) ||
+      (driveFileId && lessonId ? `/api/videos/stream/${lessonId}` : '');
+    if (!base) return '';
+    if (base.startsWith('/api/videos/stream/')) {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('cakexperiment_auth_token') : null;
+      if (token && !base.includes('token=')) {
+        const sep = base.includes('?') ? '&' : '?';
+        return `${base}${sep}token=${encodeURIComponent(token)}`;
+      }
+    }
+    return base;
+  };
+
+  const firstPreviewLesson = useMemo(() => {
+    const all = (course?.modules || []).flatMap(m => m.lessons || []);
+    return all.find(l => l.isPreview && (l.videoReference || (l as any).driveFileId)) || null;
+  }, [course]);
+
+  const heroPreviewUrl = useMemo(() => {
+    if (firstPreviewLesson) {
+      const url = resolvePreviewStreamUrl(
+        firstPreviewLesson.videoReference,
+        firstPreviewLesson.id,
+        (firstPreviewLesson as any).driveFileId
+      );
+      if (url) return url;
+    }
+    return course?.previewMedia || '';
+  }, [firstPreviewLesson, course?.previewMedia]);
+
   // Play Store-style Reviews State
   const [reviewsModalOpen, setReviewsModalOpen] = useState(false);
   const [reviewSort, setReviewSort] = useState<'relevant' | 'newest' | 'highest'>('relevant');
@@ -424,7 +456,7 @@ export const CourseDetail: React.FC = () => {
                   style={{ width: '100%', height: '360px', objectFit: 'cover', display: 'block' }}
                 />
                 <button
-                  onClick={() => setPreviewVideoUrl(course.previewMedia)}
+                  onClick={() => setPreviewVideoUrl(heroPreviewUrl)}
                   aria-label="Play course preview"
                   style={{
                     position: 'absolute',
@@ -828,7 +860,15 @@ export const CourseDetail: React.FC = () => {
                             <div style={{ flexShrink: 0 }}>
                               {lesson.isPreview ? (
                                 <button
-                                  onClick={() => setPreviewVideoUrl(lesson.videoReference)}
+                                  onClick={() =>
+                                    setPreviewVideoUrl(
+                                      resolvePreviewStreamUrl(
+                                        lesson.videoReference,
+                                        lesson.id,
+                                        (lesson as any).driveFileId
+                                      ) || course.previewMedia
+                                    )
+                                  }
                                   className="btn btn-secondary btn-sm"
                                   style={{ fontSize: '0.74rem', padding: '0.25rem 0.65rem', borderRadius: '6px' }}
                                 >
@@ -1514,10 +1554,13 @@ export const CourseDetail: React.FC = () => {
             </div>
             <div style={{ position: 'relative', paddingTop: '56.25%', backgroundColor: '#000' }}>
               <video
+                key={previewVideoUrl}
                 controls
                 autoPlay
+                playsInline
+                preload="metadata"
                 src={previewVideoUrl}
-                style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+                style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'contain' }}
               />
             </div>
           </div>
