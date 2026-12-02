@@ -26,7 +26,8 @@ import {
   handleInitiateUpload,
   handleUploadChunk,
   handleDeleteVideo,
-  handleVideoStream
+  handleVideoStream,
+  deleteDriveFileById
 } from './googleDriveStorage.ts';
 
 const S3_HOST_IPS: Record<string, string> = {
@@ -2148,6 +2149,16 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
     }
   }
 
+  // Snapshot existing Drive file IDs for this course so replaced/removed videos are deleted ONLY on Save Changes
+  const existingLessonDriveMap = new Map<string, string>();
+  try {
+    const existingLesRows = await sql`SELECT id, drive_file_id FROM lessons WHERE course_id = ${courseId} AND drive_file_id IS NOT NULL;`;
+    for (const r of existingLesRows) {
+      if (r.drive_file_id) existingLessonDriveMap.set(r.id, r.drive_file_id);
+    }
+  } catch {}
+  const driveIdsToDelete: string[] = [];
+
   // Upsert modules & lessons and clean up removed ones
   const validModIds: string[] = [];
   for (let mIdx = 0; mIdx < incomingModules.length; mIdx++) {
@@ -2187,6 +2198,15 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
       const effectiveDriveId = isStreamRef ? lesDriveFileId : null;
       const effectiveFilename = isStreamRef ? lesVideoFilename : null;
       const effectiveSize = isStreamRef ? lesVideoSize : null;
+
+      const prevDriveId = existingLessonDriveMap.get(lesId);
+      if (prevDriveId) {
+        if (!isStreamRef) {
+          driveIdsToDelete.push(prevDriveId);
+        } else if (effectiveDriveId && effectiveDriveId !== prevDriveId) {
+          driveIdsToDelete.push(prevDriveId);
+        }
+      }
 
       await sql`
         INSERT INTO lessons (id, module_id, course_id, title, description, video_reference, duration, is_preview, status, order_num, drive_file_id, video_filename, video_size)
@@ -2233,6 +2253,11 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
       updated_at = NOW()
     WHERE id = ${courseId};
   `;
+
+  // Delete previous Google Drive videos that were replaced or removed now that Save Changes succeeded
+  for (const oldDriveId of driveIdsToDelete) {
+    await deleteDriveFileById(oldDriveId);
+  }
 
   res.statusCode = 200;
   res.end(JSON.stringify({

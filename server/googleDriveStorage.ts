@@ -15,7 +15,7 @@ const DRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 // Dedicated folder name in the private Google Drive account
 const FOLDER_NAME = 'Cakexperiment Masterclass Videos';
 
-// Active upload sessions map: sessionToken -> { resumableUrl, lessonId, courseId, moduleId, filename, size, mimeType, createdAt }
+// Active upload sessions map: sessionToken -> { resumableUrl, lessonId, courseId, moduleId, filename, size, mimeType, deferLessonUpdate, createdAt }
 const activeUploadSessions = new Map<string, {
   resumableUrl: string;
   lessonId: string;
@@ -24,8 +24,22 @@ const activeUploadSessions = new Map<string, {
   filename: string;
   fileSize: number;
   mimeType: string;
+  deferLessonUpdate?: boolean;
   createdAt: number;
 }>();
+
+export async function deleteDriveFileById(driveFileId: string): Promise<void> {
+  if (!driveFileId || !driveFileId.trim()) return;
+  try {
+    const { accessToken } = await getValidDriveAccessToken();
+    await fetch(`${GOOGLE_DRIVE_API}/files/${encodeURIComponent(driveFileId.trim())}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${accessToken}` }
+    });
+  } catch (err) {
+    console.warn('Could not delete file from Google Drive:', err);
+  }
+}
 
 // Clean up stale upload sessions older than 2 hours (unref to avoid hanging node builds/exits)
 const cleanupTimer = setInterval(() => {
@@ -495,7 +509,7 @@ export async function handleInitiateUpload(
   body: any,
   res: ServerResponse
 ): Promise<void> {
-  const { filename, fileSize, mimeType, lessonId, courseId, moduleId } = body;
+  const { filename, fileSize, mimeType, lessonId, courseId, moduleId, deferLessonUpdate } = body;
 
   if (!filename || !fileSize || !lessonId) {
     res.statusCode = 400;
@@ -557,6 +571,7 @@ export async function handleInitiateUpload(
     filename,
     fileSize: Number(fileSize),
     mimeType: mimeType || 'video/mp4',
+    deferLessonUpdate: Boolean(deferLessonUpdate),
     createdAt: Date.now()
   };
   activeUploadSessions.set(sessionToken, sessionData);
@@ -574,12 +589,14 @@ export async function handleInitiateUpload(
         filename TEXT NOT NULL,
         file_size BIGINT NOT NULL,
         mime_type TEXT NOT NULL,
+        defer_lesson_update BOOLEAN NOT NULL DEFAULT FALSE,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
     `;
+    await sql`ALTER TABLE drive_upload_sessions ADD COLUMN IF NOT EXISTS defer_lesson_update BOOLEAN NOT NULL DEFAULT FALSE;`;
     await sql`
-      INSERT INTO drive_upload_sessions (id, resumable_url, lesson_id, course_id, module_id, filename, file_size, mime_type)
-      VALUES (${sessionToken}, ${resumableUrl}, ${lessonId}, ${courseId || ''}, ${moduleId || ''}, ${filename}, ${Number(fileSize)}, ${mimeType || 'video/mp4'})
+      INSERT INTO drive_upload_sessions (id, resumable_url, lesson_id, course_id, module_id, filename, file_size, mime_type, defer_lesson_update)
+      VALUES (${sessionToken}, ${resumableUrl}, ${lessonId}, ${courseId || ''}, ${moduleId || ''}, ${filename}, ${Number(fileSize)}, ${mimeType || 'video/mp4'}, ${Boolean(deferLessonUpdate)})
       ON CONFLICT (id) DO NOTHING;
     `;
   } catch (dbErr) {
@@ -619,7 +636,7 @@ export async function handleUploadChunk(
     try {
       const sql = getDb();
       const rows = await sql`
-        SELECT resumable_url, lesson_id, course_id, module_id, filename, file_size, mime_type, created_at
+        SELECT resumable_url, lesson_id, course_id, module_id, filename, file_size, mime_type, defer_lesson_update, created_at
         FROM drive_upload_sessions
         WHERE id = ${sessionId} AND created_at > NOW() - INTERVAL '2 hours'
         LIMIT 1;
@@ -634,6 +651,7 @@ export async function handleUploadChunk(
           filename: r.filename,
           fileSize: Number(r.file_size),
           mimeType: r.mime_type || 'video/mp4',
+          deferLessonUpdate: Boolean(r.defer_lesson_update),
           createdAt: new Date(r.created_at).getTime()
         };
         activeUploadSessions.set(sessionId, session);
@@ -692,39 +710,32 @@ export async function handleUploadChunk(
     const fileData = (await driveRes.json()) as { id: string; name: string; size?: string };
     const driveFileId = fileData.id;
 
-    // Save metadata in Neon PostgreSQL database and delete any previous Drive file for this lesson
     const sql = getDb();
-    let oldDriveFileId: string | null = null;
-    try {
-      const prevRows = await sql`SELECT drive_file_id FROM lessons WHERE id = ${session.lessonId} LIMIT 1;`;
-      if (prevRows.length > 0 && prevRows[0].drive_file_id && prevRows[0].drive_file_id !== driveFileId) {
-        oldDriveFileId = prevRows[0].drive_file_id;
-      }
-    } catch {}
-
     const streamReference = `/api/videos/stream/${session.lessonId}?v=${Date.now()}`;
 
-    await sql`
-      UPDATE lessons
-      SET drive_file_id = ${driveFileId},
-          video_filename = ${session.filename},
-          video_size = ${session.fileSize},
-          video_mime = ${session.mimeType},
-          video_reference = ${streamReference},
-          video_uploaded_at = NOW()
-      WHERE id = ${session.lessonId};
-    `;
-
-    // Best-effort delete previous Google Drive video so replaced videos don't linger
-    if (oldDriveFileId) {
+    // When deferLessonUpdate is true, wait for Admin to click Save Changes before updating DB & deleting old Drive file
+    if (!session.deferLessonUpdate) {
+      let oldDriveFileId: string | null = null;
       try {
-        const { accessToken } = await getValidDriveAccessToken();
-        await fetch(`${GOOGLE_DRIVE_API}/files/${oldDriveFileId}`, {
-          method: 'DELETE',
-          headers: { Authorization: `Bearer ${accessToken}` }
-        });
-      } catch (delErr) {
-        console.warn('Could not delete previous Drive video on replace:', delErr);
+        const prevRows = await sql`SELECT drive_file_id FROM lessons WHERE id = ${session.lessonId} LIMIT 1;`;
+        if (prevRows.length > 0 && prevRows[0].drive_file_id && prevRows[0].drive_file_id !== driveFileId) {
+          oldDriveFileId = prevRows[0].drive_file_id;
+        }
+      } catch {}
+
+      await sql`
+        UPDATE lessons
+        SET drive_file_id = ${driveFileId},
+            video_filename = ${session.filename},
+            video_size = ${session.fileSize},
+            video_mime = ${session.mimeType},
+            video_reference = ${streamReference},
+            video_uploaded_at = NOW()
+        WHERE id = ${session.lessonId};
+      `;
+
+      if (oldDriveFileId) {
+        await deleteDriveFileById(oldDriveFileId);
       }
     }
 

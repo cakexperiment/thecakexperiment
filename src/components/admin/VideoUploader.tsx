@@ -93,7 +93,9 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      processSelectedFile(e.target.files[0]);
+      const file = e.target.files[0];
+      e.target.value = '';
+      processSelectedFile(file);
     }
   };
 
@@ -123,11 +125,14 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
 
+    const token = typeof window !== 'undefined' ? localStorage.getItem('cakexperiment_auth_token') : null;
+    const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+
     try {
-      // 1. Initiate Resumable Upload Session with Backend
+      // 1. Initiate Resumable Upload Session with Backend (defer DB/Drive replacement until Save Changes)
       const initRes = await fetch('/api/admin/videos/initiate-upload', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...authHeaders },
         credentials: 'include',
         signal: abortController.signal,
         body: JSON.stringify({
@@ -136,7 +141,8 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
           mimeType: file.type || 'video/mp4',
           lessonId,
           courseId,
-          moduleId
+          moduleId,
+          deferLessonUpdate: true
         })
       });
 
@@ -168,7 +174,7 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
             const chunkUrl = `/api/admin/videos/upload-chunk?sessionId=${encodeURIComponent(uploadSessionId)}&start=${offset}&end=${end - 1}&total=${totalSize}`;
             const chunkRes = await fetch(chunkUrl, {
               method: 'POST',
-              headers: { 'Content-Type': 'application/octet-stream' },
+              headers: { 'Content-Type': 'application/octet-stream', ...authHeaders },
               credentials: 'include',
               signal: abortController.signal,
               body: chunk
@@ -236,20 +242,10 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
   const handleDeleteExistingVideo = async () => {
     setIsDeleting(true);
     try {
-      const res = await fetch(`/api/admin/videos/${encodeURIComponent(lessonId)}`, {
-        method: 'DELETE',
-        credentials: 'include'
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || 'Failed to remove video');
-      }
       onVideoRemoved();
       setShowConfirmDelete(false);
       setSelectedFile(null);
       setUploadStatus('idle');
-    } catch (err: any) {
-      setErrorMessage(err.message || 'Could not delete video reference.');
     } finally {
       setIsDeleting(false);
     }
@@ -257,6 +253,15 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+      {/* Always-mounted hidden file input so Replace Video works even when upload box is collapsed */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv"
+        style={{ display: 'none' }}
+        onChange={handleFileChange}
+        disabled={disabled || uploadStatus === 'uploading'}
+      />
       
       {/* Existing Video Indicator */}
       {hasExistingVideo && uploadStatus !== 'uploading' && (
@@ -357,15 +362,6 @@ export const VideoUploader: React.FC<VideoUploaderProps> = ({
             position: 'relative'
           }}
         >
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="video/mp4,video/webm,video/quicktime,video/x-matroska,.mp4,.webm,.mov,.mkv"
-            style={{ display: 'none' }}
-            onChange={handleFileChange}
-            disabled={disabled || uploadStatus === 'uploading'}
-          />
-
           {/* Idle State */}
           {uploadStatus === 'idle' && (
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.6rem' }}>

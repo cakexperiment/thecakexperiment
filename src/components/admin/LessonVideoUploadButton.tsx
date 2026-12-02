@@ -173,7 +173,8 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
           mimeType: file.type || 'video/mp4',
           lessonId,
           courseId: courseId || 'temp',
-          moduleId: moduleId || 'temp'
+          moduleId: moduleId || 'temp',
+          deferLessonUpdate: true
         }),
         signal: abortController.signal
       });
