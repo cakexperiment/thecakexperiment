@@ -33,13 +33,24 @@ export interface MediaAsset {
   url?: string;
 }
 
+function getAuthHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('cakexperiment_auth_token') : null;
+  return {
+    ...extra,
+    ...(token ? { Authorization: `Bearer ${token}` } : {})
+  };
+}
+
 class NeonService {
   /**
    * Check connection status to both Neon Postgres and Neon Object Storage
    */
   async getStatus(): Promise<NeonStatus> {
     try {
-      const response = await fetch('/api/neon/status');
+      const response = await fetch('/api/neon/status', {
+        credentials: 'include',
+        headers: getAuthHeaders()
+      });
       if (!response.ok) {
         throw new Error(`HTTP error ${response.status}: ${response.statusText}`);
       }
@@ -73,7 +84,8 @@ class NeonService {
   async query<T = any>(queryText: string, params?: any[]): Promise<T[]> {
     const response = await fetch('/api/neon/query', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ query: queryText, params })
     });
 
@@ -99,6 +111,8 @@ class NeonService {
 
     const response = await fetch('/api/neon/storage/upload', {
       method: 'POST',
+      credentials: 'include',
+      headers: getAuthHeaders(),
       body: formData
     });
 
@@ -115,7 +129,10 @@ class NeonService {
    */
   async listAssets(prefix?: string): Promise<MediaAsset[]> {
     const query = prefix ? `?prefix=${encodeURIComponent(prefix)}` : '';
-    const response = await fetch(`/api/neon/storage/list${query}`);
+    const response = await fetch(`/api/neon/storage/list${query}`, {
+      credentials: 'include',
+      headers: getAuthHeaders()
+    });
 
     if (!response.ok) {
       const errorData = await response.json().catch(() => ({}));

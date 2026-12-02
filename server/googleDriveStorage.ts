@@ -549,7 +549,7 @@ export async function handleInitiateUpload(
   }
 
   const sessionToken = crypto.randomBytes(24).toString('hex');
-  activeUploadSessions.set(sessionToken, {
+  const sessionData = {
     resumableUrl,
     lessonId,
     courseId: courseId || '',
@@ -558,7 +558,33 @@ export async function handleInitiateUpload(
     fileSize: Number(fileSize),
     mimeType: mimeType || 'video/mp4',
     createdAt: Date.now()
-  });
+  };
+  activeUploadSessions.set(sessionToken, sessionData);
+
+  // Persist session in Neon PostgreSQL so multi-chunk uploads work across serverless instances
+  try {
+    const sql = getDb();
+    await sql`
+      CREATE TABLE IF NOT EXISTS drive_upload_sessions (
+        id TEXT PRIMARY KEY,
+        resumable_url TEXT NOT NULL,
+        lesson_id TEXT NOT NULL,
+        course_id TEXT,
+        module_id TEXT,
+        filename TEXT NOT NULL,
+        file_size BIGINT NOT NULL,
+        mime_type TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+    await sql`
+      INSERT INTO drive_upload_sessions (id, resumable_url, lesson_id, course_id, module_id, filename, file_size, mime_type)
+      VALUES (${sessionToken}, ${resumableUrl}, ${lessonId}, ${courseId || ''}, ${moduleId || ''}, ${filename}, ${Number(fileSize)}, ${mimeType || 'video/mp4'})
+      ON CONFLICT (id) DO NOTHING;
+    `;
+  } catch (dbErr) {
+    console.warn('Could not persist upload session to DB (using in-memory fallback):', dbErr);
+  }
 
   res.statusCode = 200;
   res.end(JSON.stringify({
@@ -582,13 +608,46 @@ export async function handleUploadChunk(
   const start = parseInt(parsedUrl.searchParams.get('start') || '0', 10);
   const total = parseInt(parsedUrl.searchParams.get('total') || '0', 10);
 
-  if (!sessionId || !activeUploadSessions.has(sessionId)) {
+  if (!sessionId) {
     res.statusCode = 404;
     res.end(JSON.stringify({ error: 'Upload session not found or expired. Please retry.' }));
     return;
   }
 
-  const session = activeUploadSessions.get(sessionId)!;
+  let session = activeUploadSessions.get(sessionId);
+  if (!session) {
+    try {
+      const sql = getDb();
+      const rows = await sql`
+        SELECT resumable_url, lesson_id, course_id, module_id, filename, file_size, mime_type, created_at
+        FROM drive_upload_sessions
+        WHERE id = ${sessionId} AND created_at > NOW() - INTERVAL '2 hours'
+        LIMIT 1;
+      `;
+      if (rows.length > 0) {
+        const r = rows[0];
+        session = {
+          resumableUrl: r.resumable_url,
+          lessonId: r.lesson_id,
+          courseId: r.course_id || '',
+          moduleId: r.module_id || '',
+          filename: r.filename,
+          fileSize: Number(r.file_size),
+          mimeType: r.mime_type || 'video/mp4',
+          createdAt: new Date(r.created_at).getTime()
+        };
+        activeUploadSessions.set(sessionId, session);
+      }
+    } catch {
+      // Ignore DB lookup error if table doesn't exist yet
+    }
+  }
+
+  if (!session) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: 'Upload session not found or expired. Please retry.' }));
+    return;
+  }
 
   // Read binary chunk from incoming request
   const chunks: Buffer[] = [];
@@ -650,6 +709,9 @@ export async function handleUploadChunk(
 
     // Clean up active session
     activeUploadSessions.delete(sessionId);
+    try {
+      await sql`DELETE FROM drive_upload_sessions WHERE id = ${sessionId};`;
+    } catch {}
 
     res.statusCode = 200;
     res.end(JSON.stringify({

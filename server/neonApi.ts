@@ -208,14 +208,47 @@ export async function handleNeonApi(req: IncomingMessage, res: ServerResponse, n
       return;
     }
     if (pathname === '/api/neon/query' && req.method === 'POST') {
+      const session = await getAuthenticatedUser(req);
+      if (!session) {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ error: 'Unauthorized: Authentication required.' }));
+        return;
+      }
+      if (session.role !== 'ADMIN') {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: 'Forbidden: Admin access required.' }));
+        return;
+      }
       await handleQuery(req, res);
       return;
     }
     if (pathname.startsWith('/api/neon/storage/list') && req.method === 'GET') {
+      const session = await getAuthenticatedUser(req);
+      if (!session) {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ error: 'Unauthorized: Authentication required.' }));
+        return;
+      }
+      if (session.role !== 'ADMIN') {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: 'Forbidden: Admin access required.' }));
+        return;
+      }
       await handleListStorage(rawUrl, res);
       return;
     }
     if (pathname === '/api/neon/storage/upload' && req.method === 'POST') {
+      const session = await getAuthenticatedUser(req);
+      if (!session) {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ error: 'Unauthorized: Authentication required.' }));
+        return;
+      }
+      if (session.role !== 'ADMIN') {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: 'Forbidden: Admin access required.' }));
+        return;
+      }
       await handleUpload(req, res);
       return;
     }
@@ -696,8 +729,8 @@ function recordFailedLogin(key: string) {
 async function handleAuthMe(req: IncomingMessage, res: ServerResponse) {
   const session = await getAuthenticatedUser(req);
   if (!session) {
-    res.statusCode = 401;
-    res.end(JSON.stringify({ error: 'Unauthorized: Session is invalid or has expired.' }));
+    res.statusCode = 200;
+    res.end(JSON.stringify({ authenticated: false, user: null }));
     return;
   }
 

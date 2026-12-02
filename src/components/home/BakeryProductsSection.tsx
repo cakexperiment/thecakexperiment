@@ -129,8 +129,8 @@ export const BakeryProductsSection: React.FC = () => {
         <div style={{ textAlign: 'center', marginTop: '3.25rem' }}>
           <Link
             to="/shop"
-            className="btn btn-primary btn-lg"
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.6rem' }}
+            className="btn btn-primary btn-lg bakery-explore-btn"
+            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: '0.6rem', maxWidth: '100%' }}
           >
             <ShoppingBag size={18} />
             <span>Explore Full Shop Catalog</span>
@@ -212,6 +212,11 @@ export const BakeryProductsSection: React.FC = () => {
         @media (max-width: 360px) {
           .bakery-products-grid {
             gap: 0.5rem !important;
+          }
+          .bakery-explore-btn {
+            width: 100%;
+            padding: 0.8rem 1rem !important;
+            font-size: 0.92rem !important;
           }
         }
       `}</style>

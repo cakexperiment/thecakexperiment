@@ -60714,7 +60714,7 @@ async function handleInitiateUpload(body, res) {
     throw new Error("Google Drive did not return a resumable upload location header.");
   }
   const sessionToken = crypto12.randomBytes(24).toString("hex");
-  activeUploadSessions.set(sessionToken, {
+  const sessionData = {
     resumableUrl,
     lessonId,
     courseId: courseId || "",
@@ -60723,7 +60723,31 @@ async function handleInitiateUpload(body, res) {
     fileSize: Number(fileSize),
     mimeType: mimeType || "video/mp4",
     createdAt: Date.now()
-  });
+  };
+  activeUploadSessions.set(sessionToken, sessionData);
+  try {
+    const sql = getDb();
+    await sql`
+      CREATE TABLE IF NOT EXISTS drive_upload_sessions (
+        id TEXT PRIMARY KEY,
+        resumable_url TEXT NOT NULL,
+        lesson_id TEXT NOT NULL,
+        course_id TEXT,
+        module_id TEXT,
+        filename TEXT NOT NULL,
+        file_size BIGINT NOT NULL,
+        mime_type TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
+    `;
+    await sql`
+      INSERT INTO drive_upload_sessions (id, resumable_url, lesson_id, course_id, module_id, filename, file_size, mime_type)
+      VALUES (${sessionToken}, ${resumableUrl}, ${lessonId}, ${courseId || ""}, ${moduleId || ""}, ${filename}, ${Number(fileSize)}, ${mimeType || "video/mp4"})
+      ON CONFLICT (id) DO NOTHING;
+    `;
+  } catch (dbErr) {
+    console.warn("Could not persist upload session to DB (using in-memory fallback):", dbErr);
+  }
   res.statusCode = 200;
   res.end(JSON.stringify({
     success: true,
@@ -60736,12 +60760,43 @@ async function handleUploadChunk(req, res, parsedUrl) {
   const sessionId = parsedUrl.searchParams.get("sessionId");
   const start = parseInt(parsedUrl.searchParams.get("start") || "0", 10);
   const total = parseInt(parsedUrl.searchParams.get("total") || "0", 10);
-  if (!sessionId || !activeUploadSessions.has(sessionId)) {
+  if (!sessionId) {
     res.statusCode = 404;
     res.end(JSON.stringify({ error: "Upload session not found or expired. Please retry." }));
     return;
   }
-  const session = activeUploadSessions.get(sessionId);
+  let session = activeUploadSessions.get(sessionId);
+  if (!session) {
+    try {
+      const sql = getDb();
+      const rows = await sql`
+        SELECT resumable_url, lesson_id, course_id, module_id, filename, file_size, mime_type, created_at
+        FROM drive_upload_sessions
+        WHERE id = ${sessionId} AND created_at > NOW() - INTERVAL '2 hours'
+        LIMIT 1;
+      `;
+      if (rows.length > 0) {
+        const r5 = rows[0];
+        session = {
+          resumableUrl: r5.resumable_url,
+          lessonId: r5.lesson_id,
+          courseId: r5.course_id || "",
+          moduleId: r5.module_id || "",
+          filename: r5.filename,
+          fileSize: Number(r5.file_size),
+          mimeType: r5.mime_type || "video/mp4",
+          createdAt: new Date(r5.created_at).getTime()
+        };
+        activeUploadSessions.set(sessionId, session);
+      }
+    } catch {
+    }
+  }
+  if (!session) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: "Upload session not found or expired. Please retry." }));
+    return;
+  }
   const chunks = [];
   req.on("data", (c5) => chunks.push(Buffer.from(c5)));
   await new Promise((resolve3, reject) => {
@@ -60788,6 +60843,10 @@ async function handleUploadChunk(req, res, parsedUrl) {
       WHERE id = ${session.lessonId};
     `;
     activeUploadSessions.delete(sessionId);
+    try {
+      await sql`DELETE FROM drive_upload_sessions WHERE id = ${sessionId};`;
+    } catch {
+    }
     res.statusCode = 200;
     res.end(JSON.stringify({
       status: "complete",
@@ -61066,14 +61125,47 @@ async function handleNeonApi(req, res, next) {
       return;
     }
     if (pathname === "/api/neon/query" && req.method === "POST") {
+      const session = await getAuthenticatedUser(req);
+      if (!session) {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ error: "Unauthorized: Authentication required." }));
+        return;
+      }
+      if (session.role !== "ADMIN") {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: "Forbidden: Admin access required." }));
+        return;
+      }
       await handleQuery(req, res);
       return;
     }
     if (pathname.startsWith("/api/neon/storage/list") && req.method === "GET") {
+      const session = await getAuthenticatedUser(req);
+      if (!session) {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ error: "Unauthorized: Authentication required." }));
+        return;
+      }
+      if (session.role !== "ADMIN") {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: "Forbidden: Admin access required." }));
+        return;
+      }
       await handleListStorage(rawUrl, res);
       return;
     }
     if (pathname === "/api/neon/storage/upload" && req.method === "POST") {
+      const session = await getAuthenticatedUser(req);
+      if (!session) {
+        res.statusCode = 401;
+        res.end(JSON.stringify({ error: "Unauthorized: Authentication required." }));
+        return;
+      }
+      if (session.role !== "ADMIN") {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: "Forbidden: Admin access required." }));
+        return;
+      }
       await handleUpload(req, res);
       return;
     }
@@ -61476,8 +61568,8 @@ function recordFailedLogin(key) {
 async function handleAuthMe(req, res) {
   const session = await getAuthenticatedUser(req);
   if (!session) {
-    res.statusCode = 401;
-    res.end(JSON.stringify({ error: "Unauthorized: Session is invalid or has expired." }));
+    res.statusCode = 200;
+    res.end(JSON.stringify({ authenticated: false, user: null }));
     return;
   }
   const sql = getDb();
