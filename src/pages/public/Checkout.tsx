@@ -205,8 +205,8 @@ export const Checkout: React.FC = () => {
   }
 
   return (
-    <div style={{ backgroundColor: 'var(--color-cream)', minHeight: '85vh', padding: '3rem 1.5rem' }}>
-      <div style={{ maxWidth: '820px', margin: '0 auto' }}>
+    <div style={{ backgroundColor: 'var(--color-cream)', minHeight: '85vh', padding: 'clamp(1.5rem, 4vw, 3rem) clamp(0.85rem, 3vw, 1.5rem)' }}>
+      <div style={{ maxWidth: '880px', margin: '0 auto' }}>
         
         {/* Navigation Breadcrumb */}
         <div style={{ marginBottom: '1.5rem' }}>
@@ -235,28 +235,28 @@ export const Checkout: React.FC = () => {
           </div>
         )}
 
-        <div style={{ display: 'grid', gridTemplateColumns: '1.4fr 1fr', gap: '2rem', alignItems: 'start' }}>
+        <div className="course-checkout-grid">
           
           {/* Left Column: Purchase Details */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1.5rem', minWidth: 0 }}>
             
             {/* Selected Course Card */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '1.8rem', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-card)' }}>
+            <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: 'clamp(1.15rem, 3vw, 1.8rem)', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-card)', minWidth: 0 }}>
               <h2 style={{ fontSize: '1.1rem', color: 'var(--color-plum)', marginBottom: '1.2rem', fontWeight: 600 }}>
                 Selected Masterclass
               </h2>
               
-              <div style={{ display: 'flex', gap: '1.2rem', alignItems: 'center' }}>
+              <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <img
                   src={course.thumbnail || course.image || '/images/hero-cake.png'}
                   alt={course.title}
-                  style={{ width: '100px', height: '80px', borderRadius: 'var(--radius-md)', objectFit: 'cover', border: '1px solid var(--border-subtle)' }}
+                  style={{ width: '96px', height: '76px', borderRadius: 'var(--radius-md)', objectFit: 'cover', border: '1px solid var(--border-subtle)', flexShrink: 0 }}
                 />
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--color-berry)', fontWeight: 600, marginBottom: '0.2rem' }}>
+                <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                  <div style={{ fontSize: '0.78rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--color-berry)', fontWeight: 600, marginBottom: '0.2rem', overflowWrap: 'anywhere' }}>
                     Course ID: {course.id}
                   </div>
-                  <h3 style={{ fontSize: '1.15rem', color: 'var(--color-plum)', marginBottom: '0.3rem', fontWeight: 600 }}>
+                  <h3 style={{ fontSize: '1.12rem', color: 'var(--color-plum)', marginBottom: '0.3rem', fontWeight: 600, overflowWrap: 'anywhere' }}>
                     {course.title}
                   </h3>
                   <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
@@ -265,31 +265,31 @@ export const Checkout: React.FC = () => {
                 </div>
               </div>
 
-              <div style={{ marginTop: '1.5rem', paddingTop: '1.2rem', borderTop: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <div style={{ marginTop: '1.5rem', paddingTop: '1.2rem', borderTop: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Access Duration</span>
                 <span style={{ fontSize: '0.9rem', color: 'var(--color-plum)', fontWeight: 600 }}>Lifetime Digital Access</span>
               </div>
             </div>
 
             {/* Customer Account Information */}
-            <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '1.8rem', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-card)' }}>
+            <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: 'clamp(1.15rem, 3vw, 1.8rem)', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-card)', minWidth: 0 }}>
               <h2 style={{ fontSize: '1.1rem', color: 'var(--color-plum)', marginBottom: '1.2rem', fontWeight: 600 }}>
                 Customer Account Details
               </h2>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', fontSize: '0.9rem' }}>
-                <div>
+              <div className="course-checkout-account-grid">
+                <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.2rem' }}>Full Name</div>
-                  <div style={{ color: 'var(--color-plum)', fontWeight: 600 }}>{user?.name}</div>
+                  <div style={{ color: 'var(--color-plum)', fontWeight: 600, overflowWrap: 'anywhere' }}>{user?.name}</div>
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.2rem' }}>Email Address</div>
-                  <div style={{ color: 'var(--color-plum)', fontWeight: 600 }}>{user?.email}</div>
+                  <div style={{ color: 'var(--color-plum)', fontWeight: 600, overflowWrap: 'anywhere' }}>{user?.email}</div>
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.2rem' }}>User ID</div>
-                  <div style={{ color: 'var(--color-berry)', fontWeight: 600, fontFamily: 'monospace' }}>{user?.id}</div>
+                  <div style={{ color: 'var(--color-berry)', fontWeight: 600, fontFamily: 'monospace', overflowWrap: 'anywhere' }}>{user?.id}</div>
                 </div>
-                <div>
+                <div style={{ minWidth: 0 }}>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', textTransform: 'uppercase', marginBottom: '0.2rem' }}>Account Role</div>
                   <div style={{ color: '#2E7D32', fontWeight: 600 }}>{user?.role}</div>
                 </div>
@@ -313,8 +313,8 @@ export const Checkout: React.FC = () => {
 
           </div>
 
-          {/* Right Column: Order Summary & WhatsApp Action */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '1.8rem', border: '1px solid var(--border-subtle)', boxShadow: 'var(--shadow-card)', position: 'sticky', top: '100px' }}>
+          {/* Right Column: Order Summary & Payment Action */}
+          <div className="course-checkout-summary-card">
             <h2 style={{ fontSize: '1.15rem', color: 'var(--color-plum)', marginBottom: '1.2rem', fontWeight: 600 }}>
               Order Price Summary
             </h2>
@@ -322,7 +322,7 @@ export const Checkout: React.FC = () => {
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', fontSize: '0.92rem', marginBottom: '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
                 <span>Masterclass Fee</span>
-                <span>₹{course.price || 499}</span>
+                <span>₹{course.price ?? 1}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', color: '#2E7D32' }}>
                 <span>Studio Launch Special</span>
@@ -330,7 +330,7 @@ export const Checkout: React.FC = () => {
               </div>
               <div style={{ borderTop: '1px solid var(--border-subtle)', paddingTop: '0.8rem', display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 700, color: 'var(--color-plum)' }}>
                 <span>Total Amount</span>
-                <span>₹{course.price || 499}</span>
+                <span>₹{course.price ?? 1}</span>
               </div>
             </div>
 
@@ -442,6 +442,45 @@ export const Checkout: React.FC = () => {
         </div>
 
       </div>
+
+      <style>{`
+        .course-checkout-grid {
+          display: grid;
+          grid-template-columns: 1.35fr 1fr;
+          gap: 2rem;
+          align-items: start;
+        }
+        .course-checkout-account-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 1rem;
+          font-size: 0.9rem;
+        }
+        .course-checkout-summary-card {
+          background-color: #FFFFFF;
+          border-radius: var(--radius-lg);
+          padding: clamp(1.15rem, 3vw, 1.8rem);
+          border: 1px solid var(--border-subtle);
+          box-shadow: var(--shadow-card);
+          position: sticky;
+          top: 100px;
+          min-width: 0;
+        }
+        @media (max-width: 860px) {
+          .course-checkout-grid {
+            grid-template-columns: 1fr;
+            gap: 1.25rem;
+          }
+          .course-checkout-summary-card {
+            position: static;
+          }
+        }
+        @media (max-width: 520px) {
+          .course-checkout-account-grid {
+            grid-template-columns: 1fr;
+          }
+        }
+      `}</style>
     </div>
   );
 };

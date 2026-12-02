@@ -226,14 +226,16 @@ export const MyPurchases: React.FC = () => {
               </div>
             </div>
 
-            <form onSubmit={handleLookupOrder} style={{ display: 'flex', gap: '0.5rem', flex: 1, maxWidth: '400px' }}>
+            <form onSubmit={handleLookupOrder} style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', flex: '1 1 240px', maxWidth: '400px', width: '100%', minWidth: 0 }}>
               <input
                 type="text"
                 placeholder="e.g. CAK-179..."
                 value={searchTrackingNumber}
                 onChange={e => setSearchTrackingNumber(e.target.value)}
                 style={{
-                  flex: 1,
+                  flex: '1 1 160px',
+                  minWidth: 0,
+                  width: '100%',
                   padding: '0.6rem 0.9rem',
                   borderRadius: '10px',
                   border: '1px solid #D5C2C6',

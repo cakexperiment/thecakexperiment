@@ -305,7 +305,7 @@ export const ProductCheckout: React.FC = () => {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) 360px', gap: '2rem', alignItems: 'start' }} className="checkout-layout-grid">
           {/* Main Left Panel */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '22px', border: '1px solid var(--border-subtle)', padding: '2rem', boxShadow: 'var(--shadow-sm)' }}>
+          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '22px', border: '1px solid var(--border-subtle)', padding: 'clamp(1.1rem, 3vw, 2rem)', boxShadow: 'var(--shadow-sm)', minWidth: 0 }}>
             {submitError && (
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', backgroundColor: '#FFEBEE', color: '#C62828', padding: '0.9rem 1.1rem', borderRadius: '12px', marginBottom: '1.5rem', fontSize: '0.9rem', border: '1px solid #FFCDD2' }}>
                 <AlertCircle size={18} style={{ flexShrink: 0 }} />
@@ -323,7 +323,7 @@ export const ProductCheckout: React.FC = () => {
                   We have prefilled your account information where available. Please verify your Indian delivery address.
                 </p>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: '1rem' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.35rem' }}>
                       First Name *
@@ -405,7 +405,7 @@ export const ProductCheckout: React.FC = () => {
                   />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '1rem', marginTop: '1rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(170px, 100%), 1fr))', gap: '1rem', marginTop: '1rem' }}>
                   <div>
                     <label style={{ display: 'block', fontSize: '0.84rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.35rem' }}>
                       City *
@@ -629,7 +629,7 @@ export const ProductCheckout: React.FC = () => {
           </div>
 
           {/* Persistent Order Summary Sidebar */}
-          <div style={{ backgroundColor: '#FFFFFF', borderRadius: '20px', border: '1px solid var(--border-subtle)', padding: '1.5rem', position: 'sticky', top: '100px' }}>
+          <div className="checkout-sidebar-card" style={{ backgroundColor: '#FFFFFF', borderRadius: '20px', border: '1px solid var(--border-subtle)', padding: 'clamp(1.1rem, 3vw, 1.5rem)', position: 'sticky', top: '100px', minWidth: 0 }}>
             <h3 style={{ fontSize: '1.18rem', color: 'var(--color-plum)', marginBottom: '1rem' }}>
               Order Items ({cartItems.reduce((a, b) => a + b.quantity, 0)})
             </h3>
@@ -680,7 +680,10 @@ export const ProductCheckout: React.FC = () => {
       <style>{`
         @media (max-width: 900px) {
           .checkout-layout-grid {
-            grid-template-columns: 1fr !important;
+            grid-template-columns: minmax(0, 1fr) !important;
+          }
+          .checkout-sidebar-card {
+            position: static !important;
           }
         }
       `}</style>
