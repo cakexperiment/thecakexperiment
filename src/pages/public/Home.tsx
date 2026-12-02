@@ -799,7 +799,7 @@ export const Home: React.FC = () => {
 
         <style>{`
           .hero-section {
-            background-image: url('/images/hero-cake-workshop.jpg');
+            background-image: url('/images/cake-hero.png');
             background-size: cover;
             background-repeat: no-repeat;
             background-position: 84% center;
@@ -811,7 +811,7 @@ export const Home: React.FC = () => {
           }
           @media (max-width: 900px) {
             .hero-section {
-              background-image: url('/images/hero-cake-workshop.jpg') !important;
+              background-image: url('/images/cake-hero.png') !important;
               background-size: cover !important;
               background-position: 82% center !important;
             }
