@@ -58,21 +58,60 @@ export const razorpayService = {
    * Launch Razorpay Checkout Modal
    */
   async openCheckout(options: RazorpayPaymentOptions): Promise<void> {
-    const loaded = await this.loadScript();
+    let resolvedOrderId = options.orderId;
+    let resolvedKeyId = DEFAULT_KEY_ID;
+    let useSandboxFallback = false;
+
+    if (!resolvedOrderId) {
+      const token = typeof localStorage !== 'undefined' ? localStorage.getItem('cakexperiment_auth_token') : null;
+      const orderResp = await fetch('/api/orders/razorpay/create-order', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          amount: options.amount,
+          currency: 'INR',
+          receipt: `rcpt_${options.orderType.toLowerCase()}_${Date.now()}`,
+          notes: {
+            orderType: options.orderType,
+            itemId: options.itemId || '',
+            ...(options.notes || {})
+          }
+        })
+      });
+
+      const orderData = await orderResp.json().catch(() => ({}));
+      if (!orderResp.ok) {
+        const err = new Error(orderData?.error || 'Could not initialize Razorpay payment order.');
+        if (options.onFailure) options.onFailure(err);
+        return;
+      }
+
+      if (orderData?.fallback) {
+        useSandboxFallback = true;
+      } else if (orderData?.orderId) {
+        resolvedOrderId = orderData.orderId;
+        if (orderData.keyId) resolvedKeyId = orderData.keyId;
+      }
+    }
+
+    const loaded = useSandboxFallback ? false : await this.loadScript();
 
     // Amount in paise (1 INR = 100 paise)
     const amountInPaise = Math.round(options.amount * 100);
 
     // If Razorpay SDK loaded and valid merchant key exists:
-    if (loaded && window.Razorpay) {
+    if (!useSandboxFallback && loaded && window.Razorpay) {
       const rzpOptions = {
-        key: DEFAULT_KEY_ID,
+        key: resolvedKeyId,
         amount: amountInPaise,
         currency: 'INR',
         name: 'Cakexperiment Academy & Atelier',
         description: options.name || 'Artisan Bakery Purchase',
         image: '/images/logo.png',
-        order_id: options.orderId && options.orderId.startsWith('order_') ? options.orderId : undefined,
+        order_id: resolvedOrderId && resolvedOrderId.startsWith('order_') ? resolvedOrderId : undefined,
         prefill: {
           name: options.prefill?.name || '',
           email: options.prefill?.email || '',
@@ -97,7 +136,7 @@ export const razorpayService = {
           try {
             await options.onSuccess({
               razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_order_id: response.razorpay_order_id || options.orderId,
+              razorpay_order_id: response.razorpay_order_id || resolvedOrderId,
               razorpay_signature: response.razorpay_signature
             });
           } catch (err) {
@@ -130,7 +169,7 @@ export const razorpayService = {
     if (confirm) {
       await options.onSuccess({
         razorpay_payment_id: mockPaymentId,
-        razorpay_order_id: options.orderId || `rzp_ord_${Date.now()}`,
+        razorpay_order_id: resolvedOrderId || `rzp_ord_${Date.now()}`,
         razorpay_signature: 'simulated_valid_signature'
       });
     } else {

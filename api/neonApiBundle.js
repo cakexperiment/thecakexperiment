@@ -57952,6 +57952,21 @@ function generatePaymentCollectedEmail(to2, order) {
 // server/ecommerceApi.ts
 var import_client_s3 = __toESM(require_dist_cjs16(), 1);
 import crypto10 from "crypto";
+function verifyRazorpaySignatureIfPresent(body, res) {
+  const rzpSecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+  const orderId = typeof body?.razorpayOrderId === "string" ? body.razorpayOrderId.trim() : "";
+  const paymentId = typeof body?.razorpayPaymentId === "string" ? body.razorpayPaymentId.trim() : "";
+  const signature = typeof body?.razorpaySignature === "string" ? body.razorpaySignature.trim() : "";
+  if (rzpSecret && orderId && paymentId && signature) {
+    const expectedSig = crypto10.createHmac("sha256", rzpSecret).update(`${orderId}|${paymentId}`).digest("hex");
+    if (expectedSig !== signature) {
+      res.statusCode = 400;
+      res.end(JSON.stringify({ error: "Razorpay payment signature verification failed." }));
+      return false;
+    }
+  }
+  return true;
+}
 var serverCache = /* @__PURE__ */ new Map();
 var DEFAULT_CACHE_TTL_MS = 3e4;
 function getCached(key) {
@@ -59016,6 +59031,9 @@ async function handleCreateProductCodOrder(session, body, res) {
       pincode
     };
     const paymentMethod = body.paymentMethod === "RAZORPAY" ? "RAZORPAY" : "COD";
+    if (paymentMethod === "RAZORPAY" && !verifyRazorpaySignatureIfPresent(body, res)) {
+      return;
+    }
     const initialStatus = paymentMethod === "RAZORPAY" ? "confirmed" : "placed";
     const paymentStatus = paymentMethod === "RAZORPAY" ? "PAID" : "PENDING_COD";
     const razorpayPaymentId = typeof body.razorpayPaymentId === "string" ? body.razorpayPaymentId.trim() : null;
@@ -59158,6 +59176,9 @@ async function handleCreateHamperOrder(session, body, res) {
     preferredDeliveryDate: deliveryDate
   };
   const paymentMethod = body.paymentMethod === "RAZORPAY" ? "RAZORPAY" : "WHATSAPP_MANUAL";
+  if (paymentMethod === "RAZORPAY" && !verifyRazorpaySignatureIfPresent(body, res)) {
+    return;
+  }
   const initialStatus = paymentMethod === "RAZORPAY" ? "confirmed" : "placed";
   const paymentStatus = paymentMethod === "RAZORPAY" ? "PAID" : "AWAITING_CONFIRMATION";
   const razorpayPaymentId = typeof body.razorpayPaymentId === "string" ? body.razorpayPaymentId.trim() : null;
@@ -61276,6 +61297,10 @@ async function handleNeonApi(req, res, next) {
       await handleCreateWhatsAppOrder(req, res);
       return;
     }
+    if (pathname === "/api/orders/razorpay/create-order" && req.method === "POST") {
+      await handleCreateRazorpayOrder(req, res);
+      return;
+    }
     if (pathname === "/api/orders/razorpay/process" && req.method === "POST") {
       await handleProcessRazorpayCoursePayment(req, res);
       return;
@@ -61801,6 +61826,58 @@ Thank you!`;
         paymentStatus: "AWAITING_CONFIRMATION",
         whatsappUrl
       }
+    })
+  );
+}
+async function handleCreateRazorpayOrder(req, res) {
+  const data = await readJsonBody(req);
+  const amountInRupees = Number(data?.amount);
+  if (!Number.isFinite(amountInRupees) || amountInRupees <= 0) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Invalid payment amount." }));
+    return;
+  }
+  const keyId = (process.env.RAZORPAY_KEY_ID || process.env.VITE_RAZORPAY_KEY_ID || "").trim();
+  const keySecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
+  if (!keyId || !keySecret || keyId === "rzp_test_cakexperiment") {
+    res.statusCode = 200;
+    res.end(JSON.stringify({ fallback: true }));
+    return;
+  }
+  const amountInPaise = Math.round(amountInRupees * 100);
+  const currency = typeof data?.currency === "string" && data.currency.trim() ? data.currency.trim().toUpperCase() : "INR";
+  const receipt = typeof data?.receipt === "string" && data.receipt.trim() ? data.receipt.trim().slice(0, 40) : `rcpt_${Date.now()}`;
+  const notes = data?.notes && typeof data.notes === "object" ? data.notes : void 0;
+  const authHeader = `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString("base64")}`;
+  const rzpResp = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: {
+      Authorization: authHeader,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      amount: amountInPaise,
+      currency,
+      receipt,
+      payment_capture: 1,
+      // 1 = Automatic Capture
+      ...notes ? { notes } : {}
+    })
+  });
+  const rzpData = await rzpResp.json().catch(() => ({}));
+  if (!rzpResp.ok || !rzpData?.id) {
+    const errMsg = rzpData?.error?.description || rzpData?.error?.reason || "Failed to create Razorpay order.";
+    res.statusCode = 502;
+    res.end(JSON.stringify({ error: errMsg }));
+    return;
+  }
+  res.statusCode = 200;
+  res.end(
+    JSON.stringify({
+      orderId: rzpData.id,
+      amount: rzpData.amount,
+      currency: rzpData.currency,
+      keyId
     })
   );
 }

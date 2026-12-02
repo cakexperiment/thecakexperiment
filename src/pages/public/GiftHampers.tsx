@@ -188,7 +188,9 @@ export const GiftHampers: React.FC = () => {
               specialRequirements: specialRequirements.trim() || undefined,
               quantity,
               paymentMethod: 'RAZORPAY',
-              razorpayPaymentId: rzpRes.razorpay_payment_id
+              razorpayPaymentId: rzpRes.razorpay_payment_id,
+              razorpayOrderId: rzpRes.razorpay_order_id,
+              razorpaySignature: rzpRes.razorpay_signature
             });
 
             setCreatedOrder(orderResult);

@@ -211,7 +211,9 @@ export const ProductCheckout: React.FC = () => {
                 quantity: ci.quantity
               })),
               paymentMethod: 'RAZORPAY',
-              razorpayPaymentId: rzpRes.razorpay_payment_id
+              razorpayPaymentId: rzpRes.razorpay_payment_id,
+              razorpayOrderId: rzpRes.razorpay_order_id,
+              razorpaySignature: rzpRes.razorpay_signature
             });
 
             await clearCart();

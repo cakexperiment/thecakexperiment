@@ -306,6 +306,126 @@ async function runTestSuite() {
     }
   }
 
+  // TEST 7: Deep Section Audit (No Offscreen Left/Right, Clipped Text, or Unintended Overlaps)
+  console.log('\n--- 7. Deep Section Audit (Offscreen, Clipped Text & Overlaps) ---');
+  const DEEP_ROUTES = ['/', '/shop', '/courses', '/gift-hampers', '/about', '/signin', '/cart', '/product-checkout'];
+  const DEEP_VIEWPORTS = [
+    { name: '320px', width: 320, height: 640 },
+    { name: '375px', width: 375, height: 812 },
+    { name: '768px', width: 768, height: 1024 },
+    { name: '1280px', width: 1280, height: 800 },
+    { name: '1440px', width: 1440, height: 900 }
+  ];
+
+  for (const route of DEEP_ROUTES) {
+    for (const vp of DEEP_VIEWPORTS) {
+      await page.setViewportSize({ width: vp.width, height: vp.height });
+      await page.goto(`http://127.0.0.1:5173${route}`, { waitUntil: 'load' });
+      await page.waitForTimeout(250);
+
+      const audit = await page.evaluate(() => {
+        const winW = window.innerWidth;
+        const offscreen = [];
+        const clippedText = [];
+        const overlaps = [];
+
+        const isVisible = (el) => {
+          const st = window.getComputedStyle(el);
+          if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0;
+        };
+
+        const insideScrollOrMarquee = (el) => {
+          let cur = el.parentElement;
+          while (cur && cur !== document.body) {
+            const st = window.getComputedStyle(cur);
+            if ((st.overflowX === 'auto' || st.overflowX === 'scroll') && cur.scrollWidth > cur.clientWidth + 2) return true;
+            if (st.animationName && st.animationName !== 'none') return true;
+            if (cur.className && typeof cur.className === 'string' && /marquee|carousel|showcase/i.test(cur.className)) return true;
+            cur = cur.parentElement;
+          }
+          return false;
+        };
+
+        for (const el of document.querySelectorAll('section, header, footer, main, nav, h1, h2, h3, h4, p, a, button, img, form, input, select')) {
+          if (!isVisible(el) || insideScrollOrMarquee(el)) continue;
+          const r = el.getBoundingClientRect();
+          if (r.right > winW + 2 || r.left < -2) {
+            offscreen.push(`${el.tagName.toLowerCase()}(${Math.round(r.left)}..${Math.round(r.right)})`);
+          }
+        }
+
+        for (const el of document.querySelectorAll('h1, h2, h3, h4, p, a, button, span, label')) {
+          if (!isVisible(el)) continue;
+          const st = window.getComputedStyle(el);
+          if (st.overflowX === 'hidden' || st.textOverflow === 'ellipsis') continue;
+          if (el.scrollWidth > el.clientWidth + 4 && el.clientWidth > 0) {
+            clippedText.push(`${el.tagName.toLowerCase()}("${(el.textContent || '').trim().slice(0, 20)}")`);
+          }
+        }
+
+        for (const sec of document.querySelectorAll('section, header, footer')) {
+          if (!isVisible(sec)) continue;
+          const items = Array.from(sec.querySelectorAll('h1, h2, h3, p, button, a')).filter(el => {
+            if (!isVisible(el)) return false;
+            // Exclude intentionally stacked/rotated showcase cards
+            if (el.closest('.fixed-showcase-viewport, .learning-arc-stage, .curved-cinema-viewport')) return false;
+            const st = window.getComputedStyle(el);
+            if (st.position === 'absolute' || st.position === 'fixed') return false;
+            return el.children.length === 0 || el.tagName === 'BUTTON' || el.tagName === 'A';
+          });
+          for (let i = 0; i < items.length; i++) {
+            const ra = items[i].getBoundingClientRect();
+            for (let j = i + 1; j < items.length; j++) {
+              if (items[i].contains(items[j]) || items[j].contains(items[i])) continue;
+              const rb = items[j].getBoundingClientRect();
+              const xOverlap = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left);
+              const yOverlap = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top);
+              if (xOverlap > 4 && yOverlap > 4) {
+                overlaps.push(`${items[i].tagName}<->${items[j].tagName}`);
+              }
+            }
+          }
+        }
+
+        return { offscreen, clippedText, overlaps };
+      });
+
+      assert(audit.offscreen.length === 0, `No offscreen elements on ${route} at ${vp.name}${audit.offscreen.length ? ' -> ' + audit.offscreen.slice(0, 3).join(', ') : ''}`);
+      assert(audit.clippedText.length === 0, `No clipped text on ${route} at ${vp.name}${audit.clippedText.length ? ' -> ' + audit.clippedText.slice(0, 3).join(', ') : ''}`);
+      assert(audit.overlaps.length === 0, `No overlapping text/buttons on ${route} at ${vp.name}${audit.overlaps.length ? ' -> ' + audit.overlaps.slice(0, 3).join(', ') : ''}`);
+    }
+  }
+
+  // TEST 8: CartDrawer Responsive Bounds & Copy Check
+  console.log('\n--- 8. Testing CartDrawer Bounds & Copy ---');
+  for (const vp of [{ name: '320px', width: 320, height: 640 }, { name: '375px', width: 375, height: 812 }, { name: '1280px', width: 1280, height: 800 }]) {
+    await page.setViewportSize({ width: vp.width, height: vp.height });
+    await page.goto('http://127.0.0.1:5173/shop', { waitUntil: 'load' });
+    await page.waitForTimeout(250);
+    const cartBtn = page.locator('button[aria-label*="Bag"], button[aria-label*="Cart"], button:has(svg.lucide-shopping-bag)').first();
+    if (await cartBtn.count() > 0) {
+      await cartBtn.click();
+      await page.waitForTimeout(250);
+      const drawerCheck = await page.evaluate(() => {
+        const heading = Array.from(document.querySelectorAll('h3')).find(h => h.textContent?.includes('Shopping Bag'));
+        if (!heading) return { opened: false };
+        const panel = heading.closest('div[style*="100dvh"]') || heading.parentElement?.parentElement?.parentElement;
+        const r = panel ? panel.getBoundingClientRect() : null;
+        const text = panel ? (panel.textContent || '') : '';
+        return {
+          opened: true,
+          fitsWidth: r ? (r.left >= -1 && r.right <= window.innerWidth + 1) : false,
+          noCodCopy: !/Proceed to COD Checkout/i.test(text)
+        };
+      });
+      assert(drawerCheck.opened, `CartDrawer opens on ${vp.name}`);
+      assert(drawerCheck.fitsWidth, `CartDrawer fits within viewport on ${vp.name}`);
+      assert(drawerCheck.noCodCopy, `CartDrawer does not contain "Proceed to COD Checkout" on ${vp.name}`);
+    }
+  }
+
   await browser.close();
 
   console.log('\n====================================================');

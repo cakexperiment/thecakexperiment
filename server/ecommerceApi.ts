@@ -14,6 +14,26 @@ import {
   generatePaymentCollectedEmail
 } from './emailService.ts';
 
+function verifyRazorpaySignatureIfPresent(body: any, res: ServerResponse): boolean {
+  const rzpSecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
+  const orderId = typeof body?.razorpayOrderId === 'string' ? body.razorpayOrderId.trim() : '';
+  const paymentId = typeof body?.razorpayPaymentId === 'string' ? body.razorpayPaymentId.trim() : '';
+  const signature = typeof body?.razorpaySignature === 'string' ? body.razorpaySignature.trim() : '';
+
+  if (rzpSecret && orderId && paymentId && signature) {
+    const expectedSig = crypto
+      .createHmac('sha256', rzpSecret)
+      .update(`${orderId}|${paymentId}`)
+      .digest('hex');
+    if (expectedSig !== signature) {
+      res.statusCode = 400;
+      res.end(JSON.stringify({ error: 'Razorpay payment signature verification failed.' }));
+      return false;
+    }
+  }
+  return true;
+}
+
 // =========================================================================
 // IN-MEMORY CACHE WITH TTL & WRITE INVALIDATION
 // =========================================================================
@@ -1300,6 +1320,9 @@ async function handleCreateProductCodOrder(session: AuthenticatedSession, body: 
 
     // 7. Insert Order (Supports both Online Razorpay and Cash on Delivery)
     const paymentMethod = body.paymentMethod === 'RAZORPAY' ? 'RAZORPAY' : 'COD';
+    if (paymentMethod === 'RAZORPAY' && !verifyRazorpaySignatureIfPresent(body, res)) {
+      return;
+    }
     const initialStatus = paymentMethod === 'RAZORPAY' ? 'confirmed' : 'placed';
     const paymentStatus = paymentMethod === 'RAZORPAY' ? 'PAID' : 'PENDING_COD';
     const razorpayPaymentId = typeof body.razorpayPaymentId === 'string' ? body.razorpayPaymentId.trim() : null;
@@ -1469,6 +1492,9 @@ async function handleCreateHamperOrder(
   };
 
   const paymentMethod = body.paymentMethod === 'RAZORPAY' ? 'RAZORPAY' : 'WHATSAPP_MANUAL';
+  if (paymentMethod === 'RAZORPAY' && !verifyRazorpaySignatureIfPresent(body, res)) {
+    return;
+  }
   const initialStatus = paymentMethod === 'RAZORPAY' ? 'confirmed' : 'placed';
   const paymentStatus = paymentMethod === 'RAZORPAY' ? 'PAID' : 'AWAITING_CONFIRMATION';
   const razorpayPaymentId = typeof body.razorpayPaymentId === 'string' ? body.razorpayPaymentId.trim() : null;

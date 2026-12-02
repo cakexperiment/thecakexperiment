@@ -263,6 +263,8 @@ export const ecommerceApi = {
     items: { productId: string; variantId: string; quantity: number }[];
     paymentMethod?: 'COD' | 'RAZORPAY';
     razorpayPaymentId?: string;
+    razorpayOrderId?: string;
+    razorpaySignature?: string;
   }): Promise<ProductOrder> {
     const data = await apiMutate<{ success: boolean; order: ProductOrder }>(
       '/api/orders/product/create',
@@ -286,6 +288,8 @@ export const ecommerceApi = {
     quantity: number;
     paymentMethod?: 'WHATSAPP_MANUAL' | 'RAZORPAY';
     razorpayPaymentId?: string;
+    razorpayOrderId?: string;
+    razorpaySignature?: string;
   }): Promise<ProductOrder> {
     const data = await apiMutate<{ success: boolean; order: ProductOrder }>(
       '/api/orders/hamper/create',

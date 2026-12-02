@@ -36,7 +36,8 @@ export const CartDrawer: React.FC = () => {
             style={{
               position: 'fixed',
               bottom: 'max(24px, env(safe-area-inset-bottom, 24px))',
-              right: '24px',
+              right: '16px',
+              maxWidth: 'calc(100vw - 32px)',
               zIndex: 10050,
               backgroundColor: 'var(--color-plum)',
               color: '#FFFFFF',
@@ -276,7 +277,7 @@ export const CartDrawer: React.FC = () => {
                       className="btn btn-primary"
                       style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.45rem' }}
                     >
-                      <span>Proceed to COD Checkout</span>
+                      <span>Proceed to Checkout</span>
                       <ArrowRight size={16} />
                     </button>
                     <Link
