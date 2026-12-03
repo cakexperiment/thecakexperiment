@@ -37,8 +37,8 @@ export const Courses: React.FC = () => {
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
   const [displayCount, setDisplayCount] = useState(6);
 
-  const [categories, setCategories] = useState<Category[]>(() => storageService.getCategories());
-  const [allCourses, setAllCourses] = useState<Course[]>(() => storageService.getCourses());
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [allCourses, setAllCourses] = useState<Course[]>([]);
 
   useEffect(() => {
     let active = true;

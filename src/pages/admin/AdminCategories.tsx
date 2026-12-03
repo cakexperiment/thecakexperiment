@@ -6,7 +6,7 @@ import { Plus, Edit, Trash2, X, Search, BookOpen, AlertCircle, CheckCircle } fro
 import { ConfirmActionModal } from '../../components/admin/ConfirmActionModal';
 
 export const AdminCategories: React.FC = () => {
-  const [categories, setCategories] = useState<Category[]>(() => storageService.getCategories());
+  const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [modalOpen, setModalOpen] = useState(false);

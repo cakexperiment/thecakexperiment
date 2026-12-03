@@ -19,8 +19,8 @@ import {
 
 export const AdminCourses: React.FC = () => {
   const navigate = useNavigate();
-  const [courses, setCourses] = useState<Course[]>(() => storageService.getCourses());
-  const [categories, setCategories] = useState<Category[]>(() => storageService.getCategories());
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState('all');
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; title: string } | null>(null);

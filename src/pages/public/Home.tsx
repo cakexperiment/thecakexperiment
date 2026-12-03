@@ -79,16 +79,10 @@ export const Home: React.FC = () => {
   const heroParallaxBgRef = useRef<HTMLDivElement>(null);
 
   // Center-Anchored Coverflow Masterclasses Carousel State
-  const [courses, setCourses] = useState<Course[]>(() =>
-    storageService
-      .getCourses()
-      .filter(c => c.featured || c.status === 'published')
-  );
+  const [courses, setCourses] = useState<Course[]>([]);
 
   // Category Taxonomy Showcase State (Vertical Parallax Center-Mode Carousel)
-  const [categoriesList, setCategoriesList] = useState<Category[]>(() =>
-    storageService.getCategories().filter(c => c.status !== 'inactive')
-  );
+  const [categoriesList, setCategoriesList] = useState<Category[]>([]);
   const [activeCategoryIdx, setActiveCategoryIdx] = useState(0);
 
   useEffect(() => {
@@ -912,32 +906,34 @@ export const Home: React.FC = () => {
 
             <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
               {/* Header Counter & Arrow Control Pill */}
-              <div className="showcase-nav-pill">
-                <span className="showcase-nav-counter">
-                  {String(activeCourseIdx + 1).padStart(2, '0')} / {String(courses.length).padStart(2, '0')}
-                </span>
-                <button
-                  type="button"
-                  onClick={handlePrev}
-                  disabled={activeCourseIdx === 0}
-                  className="showcase-nav-btn prev"
-                  aria-label="Previous Course"
-                >
-                  <ChevronLeft size={16} />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  disabled={activeCourseIdx >= courses.length - 1}
-                  className="showcase-nav-btn next"
-                  aria-label="Next Course"
-                >
-                  <ChevronRight size={16} />
-                </button>
-              </div>
+              {courses.length > 0 && (
+                <div className="showcase-nav-pill">
+                  <span className="showcase-nav-counter">
+                    {String(activeCourseIdx + 1).padStart(2, '0')} / {String(courses.length).padStart(2, '0')}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handlePrev}
+                    disabled={activeCourseIdx === 0}
+                    className="showcase-nav-btn prev"
+                    aria-label="Previous Course"
+                  >
+                    <ChevronLeft size={16} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNext}
+                    disabled={activeCourseIdx >= courses.length - 1}
+                    className="showcase-nav-btn next"
+                    aria-label="Next Course"
+                  >
+                    <ChevronRight size={16} />
+                  </button>
+                </div>
+              )}
 
               <Link to="/courses" className="btn btn-secondary">
-                <span>Browse All {storageService.getCourses().length} Courses</span>
+                <span>Browse All Courses{courses.length > 0 ? ` (${courses.length})` : ''}</span>
                 <ArrowRight size={16} />
               </Link>
             </div>
@@ -978,7 +974,17 @@ export const Home: React.FC = () => {
 
             {/* Fixed Center Stage Deck */}
             <div className="fixed-showcase-stage">
-              {courses.map((course, idx) => {
+              {courses.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '3.5rem 2rem', backgroundColor: '#FFFFFF', borderRadius: '24px', border: '1px solid var(--border-subtle)', maxWidth: '520px', margin: '0 auto', boxShadow: 'var(--shadow-sm)' }}>
+                  <ChefHat size={34} color="var(--color-berry)" style={{ margin: '0 auto 0.85rem' }} />
+                  <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.6rem', color: 'var(--color-plum)', marginBottom: '0.45rem' }}>
+                    Masterclasses Launching Soon
+                  </h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', margin: 0 }}>
+                    Chef Anisha is curating new artisanal baking masterclasses. Check back shortly!
+                  </p>
+                </div>
+              ) : courses.map((course, idx) => {
                 const diff = idx - activeCourseIdx;
                 const isActive = diff === 0;
 
@@ -1791,7 +1797,17 @@ export const Home: React.FC = () => {
               onPointerCancel={handleCatPointerEnd}
               aria-label="Category Parallax Carousel"
             >
-              {categoriesList.map((cat, idx) => {
+              {categoriesList.length === 0 ? (
+                <div style={{ textAlign: 'center', padding: '3.5rem 2rem', backgroundColor: '#FFFFFF', borderRadius: '24px', border: '1px solid var(--border-subtle)', maxWidth: '520px', margin: '0 auto', boxShadow: 'var(--shadow-sm)' }}>
+                  <Layers size={32} color="var(--color-berry)" style={{ margin: '0 auto 0.85rem' }} />
+                  <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', color: 'var(--color-plum)', marginBottom: '0.45rem' }}>
+                    Academy Categories Coming Soon
+                  </h3>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem', margin: 0 }}>
+                    Specialized cake-art disciplines will appear here once published.
+                  </p>
+                </div>
+              ) : categoriesList.map((cat, idx) => {
                 const diff = idx - activeCategoryIdx;
                 const isActive = diff === 0;
 
