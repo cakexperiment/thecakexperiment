@@ -354,6 +354,11 @@ export async function handleNeonApi(req: IncomingMessage, res: ServerResponse, n
     }
     if (pathname.startsWith('/api/courses/') && !pathname.endsWith('/classroom') && req.method === 'GET') {
       const idOrSlug = pathname.replace('/api/courses/', '');
+      if (!parsedUrl.searchParams.has('t')) {
+        res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=600');
+        res.setHeader('CDN-Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+        res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+      }
       await handleGetCourseDetail(idOrSlug, res);
       return;
     }
@@ -1786,6 +1791,9 @@ async function handleListCourses(res: ServerResponse) {
   });
 
   res.statusCode = 200;
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=600');
+  res.setHeader('CDN-Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+  res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
   res.end(JSON.stringify({ courses }));
 }
 
@@ -2748,6 +2756,9 @@ async function handleListCategories(res: ServerResponse) {
   }));
 
   res.statusCode = 200;
+  res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=600');
+  res.setHeader('CDN-Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
+  res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=120, stale-while-revalidate=600');
   res.end(JSON.stringify({ categories }));
 }
 

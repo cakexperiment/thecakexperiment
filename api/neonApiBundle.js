@@ -57982,6 +57982,11 @@ function generatePaymentCollectedEmail(to2, order) {
 // server/ecommerceApi.ts
 var import_client_s3 = __toESM(require_dist_cjs16(), 1);
 import crypto10 from "crypto";
+function setPublicEdgeCache(res, maxAge = 30, sMaxAge = 120, swr = 600) {
+  res.setHeader("Cache-Control", `public, max-age=${maxAge}, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`);
+  res.setHeader("CDN-Cache-Control", `public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`);
+  res.setHeader("Vercel-CDN-Cache-Control", `public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`);
+}
 function verifyRazorpaySignatureIfPresent(body, res) {
   const rzpSecret = (process.env.RAZORPAY_KEY_SECRET || "").trim();
   const orderId = typeof body?.razorpayOrderId === "string" ? body.razorpayOrderId.trim() : "";
@@ -58216,24 +58221,29 @@ async function handleCommerceRoute(pathname, parsedUrl, req, res, deps) {
   }
   if (pathname === "/api/store-config" && req.method === "GET") {
     const config = await getStoreConfigFromDb();
+    setPublicEdgeCache(res);
     sendJson(res, 200, { config });
     return true;
   }
   if (pathname === "/api/gift-hamper-config" && req.method === "GET") {
     const hamper = await getGiftHamperConfigFromDb();
+    setPublicEdgeCache(res);
     sendJson(res, 200, { hamper });
     return true;
   }
   if (pathname === "/api/product-categories" && req.method === "GET") {
+    setPublicEdgeCache(res);
     await handlePublicCategories(res);
     return true;
   }
   if (pathname === "/api/products" && req.method === "GET") {
+    setPublicEdgeCache(res);
     await handlePublicListProducts(parsedUrl, res);
     return true;
   }
   if (pathname.startsWith("/api/products/") && req.method === "GET") {
     const idOrSlug = decodeURIComponent(pathname.replace("/api/products/", ""));
+    setPublicEdgeCache(res);
     await handlePublicProductDetail(idOrSlug, res);
     return true;
   }
@@ -58490,7 +58500,9 @@ async function handleGetMediaProxy(key, res, getS32) {
     if (dbRows.length > 0 && dbRows[0].data_base64) {
       res.statusCode = 200;
       res.setHeader("Content-Type", dbRows[0].content_type || "image/webp");
-      res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+      res.setHeader("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+      res.setHeader("CDN-Cache-Control", "public, s-maxage=31536000, immutable");
+      res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=31536000, immutable");
       res.end(Buffer.from(dbRows[0].data_base64, "base64"));
       return;
     }
@@ -58499,7 +58511,9 @@ async function handleGetMediaProxy(key, res, getS32) {
     const response = await s3.send(new import_client_s3.GetObjectCommand({ Bucket: bucket, Key: key }));
     res.statusCode = 200;
     res.setHeader("Content-Type", response.ContentType || "image/webp");
-    res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
+    res.setHeader("Cache-Control", "public, max-age=31536000, s-maxage=31536000, immutable");
+    res.setHeader("CDN-Cache-Control", "public, s-maxage=31536000, immutable");
+    res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=31536000, immutable");
     const bytes = await response.Body.transformToByteArray();
     res.end(Buffer.from(bytes));
   } catch {
@@ -61436,6 +61450,11 @@ async function handleNeonApi(req, res, next) {
     }
     if (pathname.startsWith("/api/courses/") && !pathname.endsWith("/classroom") && req.method === "GET") {
       const idOrSlug = pathname.replace("/api/courses/", "");
+      if (!parsedUrl.searchParams.has("t")) {
+        res.setHeader("Cache-Control", "public, max-age=30, s-maxage=120, stale-while-revalidate=600");
+        res.setHeader("CDN-Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+        res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+      }
       await handleGetCourseDetail(idOrSlug, res);
       return;
     }
@@ -62619,6 +62638,9 @@ async function handleListCourses(res) {
     };
   });
   res.statusCode = 200;
+  res.setHeader("Cache-Control", "public, max-age=30, s-maxage=120, stale-while-revalidate=600");
+  res.setHeader("CDN-Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+  res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
   res.end(JSON.stringify({ courses }));
 }
 async function handleGetCourseDetail(idOrSlug, res) {
@@ -63461,6 +63483,9 @@ async function handleListCategories(res) {
     updatedAt: r5.updated_at
   }));
   res.statusCode = 200;
+  res.setHeader("Cache-Control", "public, max-age=30, s-maxage=120, stale-while-revalidate=600");
+  res.setHeader("CDN-Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
+  res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=120, stale-while-revalidate=600");
   res.end(JSON.stringify({ categories }));
 }
 async function handleAdminListCategories(req, res) {

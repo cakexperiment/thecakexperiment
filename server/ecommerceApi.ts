@@ -14,6 +14,12 @@ import {
   generatePaymentCollectedEmail
 } from './emailService.ts';
 
+function setPublicEdgeCache(res: ServerResponse, maxAge = 30, sMaxAge = 120, swr = 600) {
+  res.setHeader('Cache-Control', `public, max-age=${maxAge}, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`);
+  res.setHeader('CDN-Cache-Control', `public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`);
+  res.setHeader('Vercel-CDN-Cache-Control', `public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`);
+}
+
 function verifyRazorpaySignatureIfPresent(body: any, res: ServerResponse): boolean {
   const rzpSecret = (process.env.RAZORPAY_KEY_SECRET || '').trim();
   const orderId = typeof body?.razorpayOrderId === 'string' ? body.razorpayOrderId.trim() : '';
@@ -285,28 +291,33 @@ export async function handleCommerceRoute(
   // -------------------------------------------------------------
   if (pathname === '/api/store-config' && req.method === 'GET') {
     const config = await getStoreConfigFromDb();
+    setPublicEdgeCache(res);
     sendJson(res, 200, { config });
     return true;
   }
 
   if (pathname === '/api/gift-hamper-config' && req.method === 'GET') {
     const hamper = await getGiftHamperConfigFromDb();
+    setPublicEdgeCache(res);
     sendJson(res, 200, { hamper });
     return true;
   }
 
   if (pathname === '/api/product-categories' && req.method === 'GET') {
+    setPublicEdgeCache(res);
     await handlePublicCategories(res);
     return true;
   }
 
   if (pathname === '/api/products' && req.method === 'GET') {
+    setPublicEdgeCache(res);
     await handlePublicListProducts(parsedUrl, res);
     return true;
   }
 
   if (pathname.startsWith('/api/products/') && req.method === 'GET') {
     const idOrSlug = decodeURIComponent(pathname.replace('/api/products/', ''));
+    setPublicEdgeCache(res);
     await handlePublicProductDetail(idOrSlug, res);
     return true;
   }
@@ -613,7 +624,9 @@ async function handleGetMediaProxy(key: string, res: ServerResponse, getS3: () =
     if (dbRows.length > 0 && dbRows[0].data_base64) {
       res.statusCode = 200;
       res.setHeader('Content-Type', dbRows[0].content_type || 'image/webp');
-      res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+      res.setHeader('CDN-Cache-Control', 'public, s-maxage=31536000, immutable');
+      res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=31536000, immutable');
       res.end(Buffer.from(dbRows[0].data_base64, 'base64'));
       return;
     }
@@ -623,7 +636,9 @@ async function handleGetMediaProxy(key: string, res: ServerResponse, getS3: () =
     const response = await s3.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
     res.statusCode = 200;
     res.setHeader('Content-Type', response.ContentType || 'image/webp');
-    res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+    res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, immutable');
+    res.setHeader('CDN-Cache-Control', 'public, s-maxage=31536000, immutable');
+    res.setHeader('Vercel-CDN-Cache-Control', 'public, s-maxage=31536000, immutable');
     const bytes = await response.Body.transformToByteArray();
     res.end(Buffer.from(bytes));
   } catch {
