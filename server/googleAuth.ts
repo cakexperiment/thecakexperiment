@@ -229,8 +229,8 @@ export async function handleGoogleAuth(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim().replace(/^["']|["']$/g, '');
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim().replace(/^["']|["']$/g, '');
 
   if (!clientId || !clientSecret) {
     res.statusCode = 500;
@@ -274,8 +274,8 @@ export async function handleGoogleCallback(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = (process.env.GOOGLE_CLIENT_ID || '').trim().replace(/^["']|["']$/g, '');
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || '').trim().replace(/^["']|["']$/g, '');
 
   if (!clientId || !clientSecret) {
     res.statusCode = 302;

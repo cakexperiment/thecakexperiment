@@ -60234,8 +60234,8 @@ function verifyGoogleIdToken(idToken, clientId) {
   }
 }
 async function handleGoogleAuth(rawUrl, req, res) {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = (process.env.GOOGLE_CLIENT_ID || "").trim().replace(/^["']|["']$/g, "");
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || "").trim().replace(/^["']|["']$/g, "");
   if (!clientId || !clientSecret) {
     res.statusCode = 500;
     res.setHeader("Content-Type", "application/json");
@@ -60264,8 +60264,8 @@ async function handleGoogleAuth(rawUrl, req, res) {
   res.end();
 }
 async function handleGoogleCallback(rawUrl, req, res) {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const clientId = (process.env.GOOGLE_CLIENT_ID || "").trim().replace(/^["']|["']$/g, "");
+  const clientSecret = (process.env.GOOGLE_CLIENT_SECRET || "").trim().replace(/^["']|["']$/g, "");
   if (!clientId || !clientSecret) {
     res.statusCode = 302;
     res.setHeader("Location", "/signin?error=server_error&message=Google+OAuth+not+configured+on+server");
