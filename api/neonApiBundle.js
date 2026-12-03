@@ -62426,11 +62426,6 @@ async function handleCourseClassroom(courseId, req, res) {
     FROM lesson_progress
     WHERE user_id = ${session.userId} AND course_id = ${course.id};
   `;
-  const defaultOutcomes = [
-    "Master fundamental techniques, precise ingredient ratios, and temperature control",
-    "Step-by-step practical atelier execution from preparation to presentation",
-    "Professional troubleshooting and bakery kitchen best practices"
-  ];
   res.statusCode = 200;
   res.end(
     JSON.stringify({
@@ -62442,8 +62437,11 @@ async function handleCourseClassroom(courseId, req, res) {
         instructorAvatar: "/images/chef-anisha.jpg",
         instructor_avatar: "/images/chef-anisha.jpg",
         shortDescription: course.short_description || course.description,
-        learningOutcomes: course.learning_outcomes || defaultOutcomes,
-        learning_outcomes: course.learning_outcomes || defaultOutcomes,
+        learningOutcomes: Array.isArray(course.learning_outcomes) ? course.learning_outcomes : Array.isArray(course.learningOutcomes) ? course.learningOutcomes : [],
+        learning_outcomes: Array.isArray(course.learning_outcomes) ? course.learning_outcomes : [],
+        prerequisites: Array.isArray(course.prerequisites) ? course.prerequisites : [],
+        equipmentNeeded: Array.isArray(course.equipment_needed) ? course.equipment_needed : Array.isArray(course.equipmentNeeded) ? course.equipmentNeeded : [],
+        equipment_needed: Array.isArray(course.equipment_needed) ? course.equipment_needed : [],
         resources: Array.isArray(course.resources) ? course.resources : [],
         modules: modulesWithLessons
       },
@@ -62637,22 +62635,11 @@ async function handleGetCourseDetail(idOrSlug, res) {
         instructorAvatar: "/images/chef-anisha.jpg",
         instructor_avatar: "/images/chef-anisha.jpg",
         instructorBio: "Founder, Executive Pastry Chef & Creative Director at Cakexperiment.",
-        learningOutcomes: course.learning_outcomes || course.learningOutcomes || [
-          "Professional pastry formulation and precision baking ratios",
-          "Step-by-step techniques for flawless textures and structural stability",
-          "Artisanal assembly, palette knife textures, and presentation art",
-          "Troubleshooting common formulation and room climate challenges"
-        ],
-        prerequisites: course.prerequisites || [
-          "Basic passion for baking and home kitchen oven",
-          "Willingness to learn French pastry foundations"
-        ],
-        equipmentNeeded: course.equipment_needed || course.equipmentNeeded || [
-          "Standard home kitchen oven",
-          "Hand mixer or stand mixer",
-          "Mixing bowls and silicone spatulas",
-          "Piping bags and nozzles"
-        ],
+        learningOutcomes: Array.isArray(course.learning_outcomes) ? course.learning_outcomes : Array.isArray(course.learningOutcomes) ? course.learningOutcomes : [],
+        learning_outcomes: Array.isArray(course.learning_outcomes) ? course.learning_outcomes : [],
+        prerequisites: Array.isArray(course.prerequisites) ? course.prerequisites : [],
+        equipmentNeeded: Array.isArray(course.equipment_needed) ? course.equipment_needed : Array.isArray(course.equipmentNeeded) ? course.equipmentNeeded : [],
+        equipment_needed: Array.isArray(course.equipment_needed) ? course.equipment_needed : [],
         modules: modulesWithLessons
       }
     })
@@ -63036,6 +63023,11 @@ async function handleAdminListCourses(req, res) {
       instructorAvatar: "/images/chef-anisha.jpg",
       instructor_avatar: "/images/chef-anisha.jpg",
       instructorBio: "Founder, Executive Pastry Chef & Creative Director at Cakexperiment.",
+      learningOutcomes: Array.isArray(c5.learning_outcomes) ? c5.learning_outcomes : [],
+      learning_outcomes: Array.isArray(c5.learning_outcomes) ? c5.learning_outcomes : [],
+      prerequisites: Array.isArray(c5.prerequisites) ? c5.prerequisites : [],
+      equipmentNeeded: Array.isArray(c5.equipment_needed) ? c5.equipment_needed : [],
+      equipment_needed: Array.isArray(c5.equipment_needed) ? c5.equipment_needed : [],
       modules: courseModules
     };
   });

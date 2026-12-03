@@ -495,21 +495,28 @@ export const CourseClassroom: React.FC = () => {
               </div>
 
               {/* Tab Contents */}
-              {activeTab === 'overview' && (
+              {activeTab === 'overview' && (() => {
+                const syncedOutcomes: string[] = Array.isArray(course.learningOutcomes)
+                  ? course.learningOutcomes
+                  : (Array.isArray((course as any).learning_outcomes) ? (course as any).learning_outcomes : []);
+
+                return (
                 <div>
                   <h4 style={{ fontSize: '1.1rem', color: 'var(--color-plum)', marginBottom: '0.6rem' }}>Mastery Objectives</h4>
+                  {syncedOutcomes.length === 0 ? (
+                    <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+                      No mastery objectives listed for this course yet.
+                    </p>
+                  ) : (
                   <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.5rem', fontSize: '0.92rem', color: 'var(--text-muted)' }}>
-                    {(course.learningOutcomes || (course as any).learning_outcomes || [
-                      'Master fundamental techniques, precise ingredient ratios, and temperature control',
-                      'Step-by-step practical atelier execution from preparation to presentation',
-                      'Professional troubleshooting and bakery kitchen best practices'
-                    ]).map((o, idx) => (
+                    {syncedOutcomes.map((o, idx) => (
                       <li key={idx} style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
                         <CheckCircle size={14} color="var(--color-berry)" />
                         {o}
                       </li>
                     ))}
                   </ul>
+                  )}
 
                   {/* Masterclass Certificate Unlock Box */}
                   <div
@@ -598,7 +605,8 @@ export const CourseClassroom: React.FC = () => {
                     )}
                   </div>
                 </div>
-              )}
+                );
+              })()}
 
               {activeTab === 'resources' && (() => {
                 const syncedResources =

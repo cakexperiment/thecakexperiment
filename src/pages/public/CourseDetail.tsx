@@ -242,35 +242,15 @@ export const CourseDetail: React.FC = () => {
   const modules = course.modules || [];
   const totalLessons = modules.reduce((acc, m) => acc + (m.lessons?.length || 0), 0) || Number(course.lessonCount || 6);
 
-  // Dynamic learning outcomes with structured practical focus
-  const learningOutcomes: string[] = Array.isArray(course.learningOutcomes) && course.learningOutcomes.length > 0
+  const learningOutcomes: string[] = Array.isArray(course.learningOutcomes)
     ? course.learningOutcomes
-    : (Array.isArray((course as any).learning_outcomes) && (course as any).learning_outcomes.length > 0
-        ? (course as any).learning_outcomes
-        : [
-            'Master professional pastry formulation, precision ingredient weighing, and emulsion stability',
-            'Execute fail-safe sponge textures, clean palette knife finishes, and structural doweling',
-            'Formulate silky Swiss meringue buttercream and mirror glazes calibrated for room climate',
-            'Troubleshoot common baking anomalies, sinking centers, and crystallization challenges'
-          ]);
+    : (Array.isArray((course as any).learning_outcomes) ? (course as any).learning_outcomes : []);
 
-  const prerequisites: string[] = Array.isArray(course.prerequisites) && course.prerequisites.length > 0
-    ? course.prerequisites
-    : [
-        'Basic enthusiasm for baking and standard kitchen oven',
-        'Willingness to learn French pastry ratios and precision scales'
-      ];
+  const prerequisites: string[] = Array.isArray(course.prerequisites) ? course.prerequisites : [];
 
-  const equipmentNeeded: string[] = Array.isArray(course.equipmentNeeded) && course.equipmentNeeded.length > 0
+  const equipmentNeeded: string[] = Array.isArray(course.equipmentNeeded)
     ? course.equipmentNeeded
-    : (Array.isArray((course as any).equipment_needed) && (course as any).equipment_needed.length > 0
-        ? (course as any).equipment_needed
-        : [
-            'Standard domestic oven with temperature control',
-            'Electric hand mixer or planetary stand mixer',
-            'Silicone spatulas and stainless steel mixing bowls',
-            'Piping bags and standard open-star / round nozzle kit'
-          ]);
+    : (Array.isArray((course as any).equipment_needed) ? (course as any).equipment_needed : []);
 
   const instructorName = 'Chef Anisha Arthur';
   const instructorAvatar = chefAnishaImg;
@@ -623,39 +603,45 @@ export const CourseDetail: React.FC = () => {
               {courseDescription}
             </p>
 
-            <div className="course-specs-grid">
-              {/* Prerequisites Column */}
-              <div>
-                <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <FileText size={16} color="var(--color-berry)" />
-                  Prerequisites
-                </h3>
-                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.9rem', color: 'var(--text-muted)', padding: 0 }}>
-                  {prerequisites.map((prereq, i) => (
-                    <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                      <span style={{ color: 'var(--color-berry)', fontWeight: 700 }}>•</span>
-                      <span>{prereq}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+            {(prerequisites.length > 0 || equipmentNeeded.length > 0) && (
+              <div className="course-specs-grid">
+                {/* Prerequisites Column */}
+                {prerequisites.length > 0 && (
+                  <div>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <FileText size={16} color="var(--color-berry)" />
+                      Prerequisites
+                    </h3>
+                    <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.9rem', color: 'var(--text-muted)', padding: 0 }}>
+                      {prerequisites.map((prereq, i) => (
+                        <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+                          <span style={{ color: 'var(--color-berry)', fontWeight: 700 }}>•</span>
+                          <span>{prereq}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
 
-              {/* Required Equipment Column */}
-              <div>
-                <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <ChefHat size={16} color="var(--color-berry)" />
-                  Required Equipment
-                </h3>
-                <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.9rem', color: 'var(--text-muted)', padding: 0 }}>
-                  {equipmentNeeded.map((eq, i) => (
-                    <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
-                      <span style={{ color: 'var(--color-berry)', fontWeight: 700 }}>•</span>
-                      <span>{eq}</span>
-                    </li>
-                  ))}
-                </ul>
+                {/* Required Equipment Column */}
+                {equipmentNeeded.length > 0 && (
+                  <div>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.8rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <ChefHat size={16} color="var(--color-berry)" />
+                      Required Equipment
+                    </h3>
+                    <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.9rem', color: 'var(--text-muted)', padding: 0 }}>
+                      {equipmentNeeded.map((eq, i) => (
+                        <li key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.5rem' }}>
+                          <span style={{ color: 'var(--color-berry)', fontWeight: 700 }}>•</span>
+                          <span>{eq}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
-            </div>
+            )}
           </div>
         )}
 
@@ -680,6 +666,11 @@ export const CourseDetail: React.FC = () => {
               </p>
             </div>
 
+            {learningOutcomes.length === 0 ? (
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+                No learning outcomes listed for this course yet.
+              </p>
+            ) : (
             <div className="learning-outcomes-grid">
               {learningOutcomes.map((outcome, idx) => (
                 <div
@@ -716,6 +707,7 @@ export const CourseDetail: React.FC = () => {
                 </div>
               ))}
             </div>
+            )}
           </div>
         )}
 

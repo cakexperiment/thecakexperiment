@@ -76,22 +76,9 @@ export const AdminCourseEdit: React.FC = () => {
 
   // Tab 2: About & Outcomes State
   const [description, setDescription] = useState('');
-  const [learningOutcomes, setLearningOutcomes] = useState<string[]>([
-    'Master professional pastry formulation, precision ingredient weighing, and emulsion stability',
-    'Execute fail-safe sponge textures, clean palette knife finishes, and structural doweling',
-    'Formulate silky Swiss meringue buttercream and mirror glazes calibrated for room climate',
-    'Troubleshoot common baking anomalies, sinking centers, and crystallization challenges'
-  ]);
-  const [prerequisites, setPrerequisites] = useState<string[]>([
-    'Basic passion for baking and home kitchen oven',
-    'Willingness to learn French pastry ratios and precision scales'
-  ]);
-  const [equipmentNeeded, setEquipmentNeeded] = useState<string[]>([
-    'Standard domestic oven with temperature control',
-    'Electric hand mixer or planetary stand mixer',
-    'Silicone spatulas and stainless steel mixing bowls',
-    'Piping bags and standard open-star / round nozzle kit'
-  ]);
+  const [learningOutcomes, setLearningOutcomes] = useState<string[]>([]);
+  const [prerequisites, setPrerequisites] = useState<string[]>([]);
+  const [equipmentNeeded, setEquipmentNeeded] = useState<string[]>([]);
 
   // Downloadable Course Assets & Documents
   const [resources, setResources] = useState<ResourceAttachment[]>([]);
@@ -183,16 +170,16 @@ export const AdminCourseEdit: React.FC = () => {
 
     // Outcomes & About Details
     const outcomes = existing.learningOutcomes || (existing as any).learning_outcomes;
-    if (Array.isArray(outcomes) && outcomes.length > 0) {
+    if (Array.isArray(outcomes)) {
       setLearningOutcomes(outcomes);
     }
 
-    if (Array.isArray(existing.prerequisites) && existing.prerequisites.length > 0) {
+    if (Array.isArray(existing.prerequisites)) {
       setPrerequisites(existing.prerequisites);
     }
 
     const equip = existing.equipmentNeeded || (existing as any).equipment_needed;
-    if (Array.isArray(equip) && equip.length > 0) {
+    if (Array.isArray(equip)) {
       setEquipmentNeeded(equip);
     }
 
