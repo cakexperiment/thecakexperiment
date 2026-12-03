@@ -25,8 +25,10 @@ import {
   CheckCircle2,
   Paperclip,
   Upload,
-  ExternalLink
+  ExternalLink,
+  ImagePlus
 } from 'lucide-react';
+import { optimizeAndUploadProductImage } from '../../services/ecommerceApi';
 
 type EditTab = 'category' | 'overview' | 'about_outcomes' | 'assets' | 'curriculum';
 
@@ -56,7 +58,10 @@ export const AdminCourseEdit: React.FC = () => {
   const [slug, setSlug] = useState('');
   const [shortDescription, setShortDescription] = useState('');
   const [thumbnail, setThumbnail] = useState('/images/hero-cake.png');
-  const [previewMedia, setPreviewMedia] = useState('https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4');
+  const [uploadingCourseThumb, setUploadingCourseThumb] = useState(false);
+  const [uploadingCategoryThumb, setUploadingCategoryThumb] = useState(false);
+  const courseThumbInputRef = useRef<HTMLInputElement | null>(null);
+  const categoryThumbInputRef = useRef<HTMLInputElement | null>(null);
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-1');
   const [skillLevel, setSkillLevel] = useState<SkillLevel>('All Levels');
   const [price, setPrice] = useState<number>(1);
@@ -163,7 +168,6 @@ export const AdminCourseEdit: React.FC = () => {
     setShortDescription(existing.shortDescription || existing.short_description || '');
     setDescription(existing.description || '');
     setThumbnail(existing.thumbnail || '/images/hero-cake.png');
-    setPreviewMedia(existing.previewMedia || existing.preview_media || '');
     setCategoryId(existing.categoryId || existing.category_id || categories[0]?.id || 'cat-1');
     setSkillLevel(existing.skillLevel || existing.skill_level || 'All Levels');
     setPrice(Number(existing.price) || 499);
@@ -268,6 +272,23 @@ export const AdminCourseEdit: React.FC = () => {
       setCategoryError(err?.message || 'Could not create category.');
     } finally {
       setCreatingCategory(false);
+    }
+  };
+
+  const handleUploadThumbnailImage = async (file: File, target: 'course' | 'category') => {
+    const setLoading = target === 'course' ? setUploadingCourseThumb : setUploadingCategoryThumb;
+    setLoading(true);
+    try {
+      const result = await optimizeAndUploadProductImage(file);
+      if (target === 'course') {
+        setThumbnail(result.url);
+      } else {
+        setNewCategoryImage(result.url);
+      }
+    } catch (err: any) {
+      alert(err?.message || 'Failed to upload thumbnail image.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -527,6 +548,10 @@ export const AdminCourseEdit: React.FC = () => {
     const effectiveTotalDuration =
       computedDuration && computedDuration !== '0m' ? computedDuration : totalDuration;
 
+    const allLessons = modules.flatMap((m) => m.lessons || []);
+    const previewLesson = allLessons.find((l) => l.isPreview && l.videoReference && l.videoReference.trim() !== '');
+    const syncedPreviewMedia = previewLesson ? previewLesson.videoReference : '';
+
     const courseData: Partial<Course> & { title: string } = {
       id: targetCourseId || undefined,
       title,
@@ -534,7 +559,7 @@ export const AdminCourseEdit: React.FC = () => {
       shortDescription,
       description,
       thumbnail,
-      previewMedia,
+      previewMedia: syncedPreviewMedia,
       categoryId,
       categoryName: selectedCategoryObj?.name || 'Cake Baking',
       skillLevel,
@@ -854,13 +879,44 @@ export const AdminCourseEdit: React.FC = () => {
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.3rem' }}>
                     Category Thumbnail URL
                   </label>
-                  <input
-                    type="text"
-                    value={newCategoryImage}
-                    onChange={(e) => setNewCategoryImage(e.target.value)}
-                    placeholder="/images/hero-cake.png"
-                    className="input-field"
-                  />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                    <input
+                      type="text"
+                      value={newCategoryImage}
+                      onChange={(e) => setNewCategoryImage(e.target.value)}
+                      placeholder="/images/hero-cake.png"
+                      className="input-field"
+                      style={{ flex: 1 }}
+                    />
+                    <input
+                      ref={categoryThumbInputRef}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/avif"
+                      style={{ display: 'none' }}
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (file) handleUploadThumbnailImage(file, 'category');
+                        e.target.value = '';
+                      }}
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadingCategoryThumb}
+                      onClick={() => categoryThumbInputRef.current?.click()}
+                      title="Upload category thumbnail from device"
+                      className="btn btn-secondary"
+                      style={{
+                        padding: '0.62rem 0.78rem',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        opacity: uploadingCategoryThumb ? 0.6 : 1
+                      }}
+                    >
+                      <ImagePlus size={18} color="var(--color-berry)" />
+                    </button>
+                  </div>
                 </div>
               </div>
               <div>
@@ -1038,29 +1094,48 @@ export const AdminCourseEdit: React.FC = () => {
                 />
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.2rem', marginTop: '1.2rem' }}>
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
-                    Thumbnail Image URL
-                  </label>
+              <div style={{ marginTop: '1.2rem' }}>
+                <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
+                  Thumbnail Image URL
+                </label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
                   <input
                     type="text"
                     value={thumbnail}
                     onChange={(e) => setThumbnail(e.target.value)}
                     className="input-field"
+                    style={{ flex: 1 }}
                   />
-                </div>
-
-                <div>
-                  <label style={{ display: 'block', fontSize: '0.88rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.4rem' }}>
-                    Preview Video URL
-                  </label>
                   <input
-                    type="text"
-                    value={previewMedia}
-                    onChange={(e) => setPreviewMedia(e.target.value)}
-                    className="input-field"
+                    ref={courseThumbInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleUploadThumbnailImage(file, 'course');
+                      e.target.value = '';
+                    }}
                   />
+                  <button
+                    type="button"
+                    disabled={uploadingCourseThumb}
+                    onClick={() => courseThumbInputRef.current?.click()}
+                    title="Upload course thumbnail from device"
+                    className="btn btn-secondary"
+                    style={{
+                      padding: '0.65rem 0.85rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: '0.4rem',
+                      flexShrink: 0,
+                      opacity: uploadingCourseThumb ? 0.6 : 1
+                    }}
+                  >
+                    <ImagePlus size={18} color="var(--color-berry)" />
+                    <span style={{ fontSize: '0.84rem' }}>{uploadingCourseThumb ? 'Uploading...' : 'Upload'}</span>
+                  </button>
                 </div>
               </div>
 

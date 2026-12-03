@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { storageService } from '../../services/storage';
 import { Category } from '../../types';
-import { Plus, Edit, Trash2, X, Search, BookOpen, AlertCircle, CheckCircle } from 'lucide-react';
+import { Plus, Edit, Trash2, X, Search, BookOpen, AlertCircle, CheckCircle, ImagePlus } from 'lucide-react';
 import { ConfirmActionModal } from '../../components/admin/ConfirmActionModal';
+import { optimizeAndUploadProductImage } from '../../services/ecommerceApi';
 
 export const AdminCategories: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
@@ -23,6 +24,20 @@ export const AdminCategories: React.FC = () => {
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
   const [image, setImage] = useState('');
+  const [uploadingThumb, setUploadingThumb] = useState(false);
+  const thumbInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleUploadCategoryThumb = async (file: File) => {
+    setUploadingThumb(true);
+    try {
+      const result = await optimizeAndUploadProductImage(file);
+      setImage(result.url);
+    } catch (err: any) {
+      setErrorMsg(err?.message || 'Failed to upload category thumbnail.');
+    } finally {
+      setUploadingThumb(false);
+    }
+  };
 
   const getAuthHeaders = (): Record<string, string> => {
     const token = localStorage.getItem('cakexperiment_auth_token');
@@ -407,12 +422,43 @@ export const AdminCategories: React.FC = () => {
                 <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-plum)', marginBottom: '0.3rem' }}>
                   Cover Image URL
                 </label>
-                <input
-                  type="text"
-                  value={image}
-                  onChange={(e) => setImage(e.target.value)}
-                  className="input-field"
-                />
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  <input
+                    type="text"
+                    value={image}
+                    onChange={(e) => setImage(e.target.value)}
+                    className="input-field"
+                    style={{ flex: 1 }}
+                  />
+                  <input
+                    ref={thumbInputRef}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp,image/avif"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) handleUploadCategoryThumb(file);
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingThumb}
+                    onClick={() => thumbInputRef.current?.click()}
+                    title="Upload category thumbnail from device"
+                    className="btn btn-secondary"
+                    style={{
+                      padding: '0.62rem 0.78rem',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                      opacity: uploadingThumb ? 0.6 : 1
+                    }}
+                  >
+                    <ImagePlus size={18} color="var(--color-berry)" />
+                  </button>
+                </div>
               </div>
 
               <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.8rem', marginTop: '0.5rem' }}>
