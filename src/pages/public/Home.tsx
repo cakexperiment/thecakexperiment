@@ -1644,17 +1644,7 @@ export const Home: React.FC = () => {
           <div className="founder-grid">
             {/* Left Column: Founder Portrait (Direct Image, No Card) */}
             <div className="founder-portrait-column">
-              <div
-                className="reveal-on-scroll founder-portrait-wrap"
-                style={{
-                  WebkitMaskImage: 'radial-gradient(ellipse 64% 72% at center, #000000 38%, rgba(0, 0, 0, 0.55) 54%, transparent 72%)',
-                  maskImage: 'radial-gradient(ellipse 64% 72% at center, #000000 38%, rgba(0, 0, 0, 0.55) 54%, transparent 72%)',
-                  WebkitMaskSize: '100% 100%',
-                  maskSize: '100% 100%',
-                  WebkitMaskRepeat: 'no-repeat',
-                  maskRepeat: 'no-repeat'
-                }}
-              >
+              <div className="reveal-on-scroll founder-portrait-wrap">
                 <img
                   src="/images/anisha-founder.jpg"
                   alt="Anisha Arthur - Founder & Cake Artist"
@@ -1662,12 +1652,12 @@ export const Home: React.FC = () => {
                   style={{
                     borderRadius: 0,
                     boxShadow: 'none',
-                    WebkitMaskImage: 'radial-gradient(ellipse 64% 72% at center, #000000 38%, rgba(0, 0, 0, 0.55) 54%, transparent 72%)',
-                    maskImage: 'radial-gradient(ellipse 64% 72% at center, #000000 38%, rgba(0, 0, 0, 0.55) 54%, transparent 72%)',
-                    WebkitMaskSize: '100% 100%',
-                    maskSize: '100% 100%',
-                    WebkitMaskRepeat: 'no-repeat',
-                    maskRepeat: 'no-repeat'
+                    WebkitMaskImage:
+                      'linear-gradient(to right, transparent 0%, #000000 18%, #000000 82%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000000 8%, #000000 82%, transparent 100%)',
+                    WebkitMaskComposite: 'source-in',
+                    maskImage:
+                      'linear-gradient(to right, transparent 0%, #000000 18%, #000000 82%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000000 8%, #000000 82%, transparent 100%)',
+                    maskComposite: 'intersect'
                   }}
                 />
               </div>
