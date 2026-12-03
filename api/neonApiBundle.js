@@ -61728,7 +61728,10 @@ async function handleSignIn(req, res) {
     `cakexperiment_session=${sessionToken}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${7 * 24 * 3600}`
   );
   const activeEnrollments = await sql`
-    SELECT course_id FROM enrollments WHERE user_id = ${user.id} AND status = 'ACTIVE';
+    SELECT course_id FROM enrollments
+    WHERE user_id = ${user.id}
+      AND status = 'ACTIVE'
+      AND (activated_at IS NULL OR activated_at >= NOW() - INTERVAL '3 months');
   `;
   const redirectTo = user.role === "ADMIN" ? "/admin/dashboard" : "/learn";
   res.statusCode = 200;
@@ -61768,7 +61771,10 @@ async function handleAuthMe(req, res) {
   const profiles = await sql`SELECT phone, profile_image, bio FROM user_profiles WHERE user_id = ${session.userId};`;
   const prof = profiles[0] || {};
   const activeEnrollments = await sql`
-    SELECT course_id FROM enrollments WHERE user_id = ${session.userId} AND status = 'ACTIVE';
+    SELECT course_id FROM enrollments
+    WHERE user_id = ${session.userId}
+      AND status = 'ACTIVE'
+      AND (activated_at IS NULL OR activated_at >= NOW() - INTERVAL '3 months');
   `;
   const token = extractSessionToken(req);
   res.statusCode = 200;
@@ -62328,7 +62334,9 @@ async function handleUserCourses(req, res) {
            c.modules_count, c.lessons_count
     FROM enrollments e
     JOIN courses c ON e.course_id = c.id
-    WHERE e.user_id = ${session.userId} AND e.status = 'ACTIVE'
+    WHERE e.user_id = ${session.userId}
+      AND e.status = 'ACTIVE'
+      AND (e.activated_at IS NULL OR e.activated_at >= NOW() - INTERVAL '3 months')
     ORDER BY e.activated_at DESC;
   `;
   const progressRows = await sql`
@@ -62392,11 +62400,14 @@ async function handleCourseClassroom(courseId, req, res) {
   if (session.role !== "ADMIN") {
     const enrollments = await sql`
       SELECT id, status FROM enrollments
-      WHERE user_id = ${session.userId} AND course_id = ${course.id} AND status = 'ACTIVE';
+      WHERE user_id = ${session.userId}
+        AND course_id = ${course.id}
+        AND status = 'ACTIVE'
+        AND (activated_at IS NULL OR activated_at >= NOW() - INTERVAL '3 months');
     `;
     if (enrollments.length === 0) {
       res.statusCode = 403;
-      res.end(JSON.stringify({ error: "Course access locked. Active enrollment required." }));
+      res.end(JSON.stringify({ error: "Course access locked or 3-month access period expired. Active enrollment required." }));
       return;
     }
   }
@@ -62868,7 +62879,7 @@ async function handleAdminUsers(req, res) {
            COUNT(e.id)::int as active_enrollments_count
     FROM users u
     LEFT JOIN user_profiles p ON u.id = p.user_id
-    LEFT JOIN enrollments e ON u.id = e.user_id AND e.status = 'ACTIVE'
+    LEFT JOIN enrollments e ON u.id = e.user_id AND e.status = 'ACTIVE' AND (e.activated_at IS NULL OR e.activated_at >= NOW() - INTERVAL '3 months')
     GROUP BY u.id, u.status, p.phone, p.bio, p.profile_image, p.avatar
     ORDER BY u.created_at DESC;
   `;
@@ -62916,7 +62927,7 @@ async function handleAdminStats(req, res) {
       (SELECT COUNT(*)::int FROM users WHERE role = 'USER') as total_students,
       (SELECT COUNT(*)::int FROM orders) as total_orders,
       (SELECT COUNT(*)::int FROM orders WHERE status = 'PENDING') as pending_requests,
-      (SELECT COUNT(*)::int FROM enrollments WHERE status = 'ACTIVE') as active_enrollments,
+      (SELECT COUNT(*)::int FROM enrollments WHERE status = 'ACTIVE' AND (activated_at IS NULL OR activated_at >= NOW() - INTERVAL '3 months')) as active_enrollments,
       (SELECT COALESCE(SUM(total_amount), 0)::numeric FROM orders WHERE status = 'COMPLETED') as confirmed_revenue;
   `;
   res.statusCode = 200;

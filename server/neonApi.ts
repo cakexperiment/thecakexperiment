@@ -732,7 +732,10 @@ async function handleSignIn(req: IncomingMessage, res: ServerResponse) {
   );
 
   const activeEnrollments = await sql`
-    SELECT course_id FROM enrollments WHERE user_id = ${user.id} AND status = 'ACTIVE';
+    SELECT course_id FROM enrollments
+    WHERE user_id = ${user.id}
+      AND status = 'ACTIVE'
+      AND (activated_at IS NULL OR activated_at >= NOW() - INTERVAL '3 months');
   `;
 
   const redirectTo = user.role === 'ADMIN' ? '/admin/dashboard' : '/learn';
@@ -778,7 +781,10 @@ async function handleAuthMe(req: IncomingMessage, res: ServerResponse) {
   const prof = profiles[0] || {};
 
   const activeEnrollments = await sql`
-    SELECT course_id FROM enrollments WHERE user_id = ${session.userId} AND status = 'ACTIVE';
+    SELECT course_id FROM enrollments
+    WHERE user_id = ${session.userId}
+      AND status = 'ACTIVE'
+      AND (activated_at IS NULL OR activated_at >= NOW() - INTERVAL '3 months');
   `;
 
   const token = extractSessionToken(req);
@@ -1464,14 +1470,16 @@ async function handleUserCourses(req: IncomingMessage, res: ServerResponse) {
   }
 
   const sql = getDb();
-  // Server-side isolation: only returns courses with ACTIVE enrollments
+  // Server-side isolation: only returns courses with ACTIVE enrollments within 3-month access window
   const enrollments = await sql`
     SELECT e.id as enrollment_id, e.course_id, e.progress, e.completed_lessons, e.activated_at,
            c.title, c.slug, c.tag, c.thumbnail, c.image, c.instructor_name, c.total_duration,
            c.modules_count, c.lessons_count
     FROM enrollments e
     JOIN courses c ON e.course_id = c.id
-    WHERE e.user_id = ${session.userId} AND e.status = 'ACTIVE'
+    WHERE e.user_id = ${session.userId}
+      AND e.status = 'ACTIVE'
+      AND (e.activated_at IS NULL OR e.activated_at >= NOW() - INTERVAL '3 months')
     ORDER BY e.activated_at DESC;
   `;
 
@@ -1551,15 +1559,18 @@ async function handleCourseClassroom(courseId: string, req: IncomingMessage, res
 
   const course = courses[0];
 
-  // Role verification: must be ADMIN or have ACTIVE enrollment
+  // Role verification: must be ADMIN or have non-expired ACTIVE enrollment (3-month window)
   if (session.role !== 'ADMIN') {
     const enrollments = await sql`
       SELECT id, status FROM enrollments
-      WHERE user_id = ${session.userId} AND course_id = ${course.id} AND status = 'ACTIVE';
+      WHERE user_id = ${session.userId}
+        AND course_id = ${course.id}
+        AND status = 'ACTIVE'
+        AND (activated_at IS NULL OR activated_at >= NOW() - INTERVAL '3 months');
     `;
     if (enrollments.length === 0) {
       res.statusCode = 403;
-      res.end(JSON.stringify({ error: 'Course access locked. Active enrollment required.' }));
+      res.end(JSON.stringify({ error: 'Course access locked or 3-month access period expired. Active enrollment required.' }));
       return;
     }
   }
@@ -2117,7 +2128,7 @@ async function handleAdminUsers(req: IncomingMessage, res: ServerResponse) {
            COUNT(e.id)::int as active_enrollments_count
     FROM users u
     LEFT JOIN user_profiles p ON u.id = p.user_id
-    LEFT JOIN enrollments e ON u.id = e.user_id AND e.status = 'ACTIVE'
+    LEFT JOIN enrollments e ON u.id = e.user_id AND e.status = 'ACTIVE' AND (e.activated_at IS NULL OR e.activated_at >= NOW() - INTERVAL '3 months')
     GROUP BY u.id, u.status, p.phone, p.bio, p.profile_image, p.avatar
     ORDER BY u.created_at DESC;
   `;
@@ -2172,7 +2183,7 @@ async function handleAdminStats(req: IncomingMessage, res: ServerResponse) {
       (SELECT COUNT(*)::int FROM users WHERE role = 'USER') as total_students,
       (SELECT COUNT(*)::int FROM orders) as total_orders,
       (SELECT COUNT(*)::int FROM orders WHERE status = 'PENDING') as pending_requests,
-      (SELECT COUNT(*)::int FROM enrollments WHERE status = 'ACTIVE') as active_enrollments,
+      (SELECT COUNT(*)::int FROM enrollments WHERE status = 'ACTIVE' AND (activated_at IS NULL OR activated_at >= NOW() - INTERVAL '3 months')) as active_enrollments,
       (SELECT COALESCE(SUM(total_amount), 0)::numeric FROM orders WHERE status = 'COMPLETED') as confirmed_revenue;
   `;
 
