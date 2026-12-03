@@ -148,21 +148,32 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
     setProgressPercent(0);
     setUploadedBytes(0);
 
-    const chunkSize = 4 * 1024 * 1024; // 4 MB chunks (16x 256KB for Google Drive, safe for Vercel 4.5 MB payload limit)
-    const chunks = Math.ceil(file.size / chunkSize);
-    setTotalChunks(chunks);
-    setCurrentChunk(0);
-
     const abortController = new AbortController();
     abortControllerRef.current = abortController;
 
     const token = localStorage.getItem('cakexperiment_auth_token');
     const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
 
+    const retryAsync = async <T,>(fn: () => Promise<T>, maxAttempts = 3): Promise<T> => {
+      let lastErr: any;
+      for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+        if (abortController.signal.aborted) throw new Error('Upload cancelled by user.');
+        try {
+          return await fn();
+        } catch (err: any) {
+          lastErr = err;
+          if (abortController.signal.aborted || attempt === maxAttempts) throw err;
+          await new Promise(r => setTimeout(r, 600 * attempt));
+        }
+      }
+      throw lastErr;
+    };
+
     try {
       // Step 1: Initiate resumable upload session
       const initRes = await fetch('/api/admin/videos/initiate-upload', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...authHeaders
@@ -184,53 +195,130 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
         throw new Error(errorData.error || `Upload session initiation failed (${initRes.status})`);
       }
 
-      const { uploadSessionId } = await initRes.json();
+      const { uploadSessionId, resumableUrl } = await initRes.json();
       if (!uploadSessionId) {
         throw new Error('Server did not return an upload session token.');
       }
 
-      // Step 2: Upload in 2 MB slices
-      let uploaded = 0;
       let finalStreamUrl = '';
       let finalDriveFileId = '';
+      let usedDirectUpload = Boolean(resumableUrl);
 
-      for (let i = 0; i < chunks; i++) {
-        if (abortController.signal.aborted) {
-          throw new Error('Upload cancelled by user.');
-        }
+      // Step 2A: Fast Direct Browser -> Google Drive Upload (8 MB chunks, bypasses Vercel 10s/4.5MB limits)
+      if (usedDirectUpload && resumableUrl) {
+        const directChunkSize = 8 * 1024 * 1024;
+        const directChunks = Math.ceil(file.size / directChunkSize);
+        setTotalChunks(directChunks);
+        setCurrentChunk(0);
 
-        const start = i * chunkSize;
-        const end = Math.min(start + chunkSize, file.size);
-        const chunkBlob = file.slice(start, end);
+        try {
+          for (let i = 0; i < directChunks; i++) {
+            if (abortController.signal.aborted) {
+              throw new Error('Upload cancelled by user.');
+            }
+            const start = i * directChunkSize;
+            const end = Math.min(start + directChunkSize, file.size);
+            const chunkBlob = file.slice(start, end);
+            setCurrentChunk(i + 1);
 
-        setCurrentChunk(i + 1);
+            const driveRes = await retryAsync(async () => {
+              const r = await fetch(resumableUrl, {
+                method: 'PUT',
+                headers: {
+                  'Content-Range': `bytes ${start}-${end - 1}/${file.size}`
+                },
+                body: chunkBlob,
+                signal: abortController.signal
+              });
+              // Google Drive returns 308 while in progress, 200/201 when complete
+              if (r.status !== 308 && r.status !== 200 && r.status !== 201) {
+                throw new Error(`Direct upload status ${r.status}`);
+              }
+              return r;
+            });
 
-        const chunkRes = await fetch(
-          `/api/admin/videos/upload-chunk?sessionId=${encodeURIComponent(uploadSessionId)}&start=${start}&end=${end}&total=${file.size}`,
-          {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/octet-stream',
-              ...authHeaders
-            },
-            body: chunkBlob,
-            signal: abortController.signal
+            setUploadedBytes(end);
+            setProgressPercent(Math.round((end / file.size) * 100));
+
+            if (driveRes.status === 200 || driveRes.status === 201) {
+              const driveData = await driveRes.json();
+              const completeRes = await fetch('/api/admin/videos/complete-upload', {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                  'Content-Type': 'application/json',
+                  ...authHeaders
+                },
+                body: JSON.stringify({
+                  sessionId: uploadSessionId,
+                  driveFileId: driveData.id
+                }),
+                signal: abortController.signal
+              });
+              if (!completeRes.ok) {
+                const completeErr = await completeRes.json().catch(() => ({}));
+                throw new Error(completeErr.error || 'Failed to finalize uploaded video.');
+              }
+              const completeJson = await completeRes.json();
+              finalStreamUrl = completeJson.streamUrl || '';
+              finalDriveFileId = completeJson.driveFileId || driveData.id || '';
+            }
           }
-        );
-
-        if (!chunkRes.ok) {
-          const chunkErr = await chunkRes.json().catch(() => ({}));
-          throw new Error(chunkErr.error || `Chunk ${i + 1}/${chunks} upload failed.`);
+        } catch (directErr: any) {
+          if (abortController.signal.aborted) throw directErr;
+          // If direct CORS/network PUT failed before completing, fall back to small 1.5 MB proxy chunks
+          console.warn('Direct Google Drive upload unavailable, falling back to chunked proxy:', directErr?.message);
+          usedDirectUpload = false;
         }
+      }
 
-        uploaded = end;
-        setUploadedBytes(uploaded);
-        setProgressPercent(Math.round((uploaded / file.size) * 100));
+      // Step 2B: Reliable Fallback via Backend Proxy (1.5 MB chunks with automatic retries)
+      if (!usedDirectUpload) {
+        const proxyChunkSize = 1536 * 1024; // 1.5 MB (6 x 256 KB, well under Vercel 4.5MB & 10s timeout)
+        const proxyChunks = Math.ceil(file.size / proxyChunkSize);
+        setTotalChunks(proxyChunks);
+        setCurrentChunk(0);
 
-        const chunkResult = await chunkRes.json();
-        if (chunkResult.success && chunkResult.streamUrl) {
-          finalStreamUrl = chunkResult.streamUrl;
-          finalDriveFileId = chunkResult.driveFileId || '';
+        for (let i = 0; i < proxyChunks; i++) {
+          if (abortController.signal.aborted) {
+            throw new Error('Upload cancelled by user.');
+          }
+
+          const start = i * proxyChunkSize;
+          const end = Math.min(start + proxyChunkSize, file.size);
+          const chunkBlob = file.slice(start, end);
+
+          setCurrentChunk(i + 1);
+
+          const chunkResult = await retryAsync(async () => {
+            const chunkRes = await fetch(
+              `/api/admin/videos/upload-chunk?sessionId=${encodeURIComponent(uploadSessionId)}&start=${start}&end=${end}&total=${file.size}`,
+              {
+                method: 'POST',
+                credentials: 'include',
+                headers: {
+                  'Content-Type': 'application/octet-stream',
+                  ...authHeaders
+                },
+                body: chunkBlob,
+                signal: abortController.signal
+              }
+            );
+
+            if (!chunkRes.ok) {
+              const chunkErr = await chunkRes.json().catch(() => ({}));
+              throw new Error(chunkErr.error || `Chunk ${i + 1}/${proxyChunks} upload failed.`);
+            }
+            return chunkRes.json();
+          });
+
+          setUploadedBytes(end);
+          setProgressPercent(Math.round((end / file.size) * 100));
+
+          if (chunkResult.success && chunkResult.streamUrl) {
+            finalStreamUrl = chunkResult.streamUrl;
+            finalDriveFileId = chunkResult.driveFileId || '';
+          }
         }
       }
 

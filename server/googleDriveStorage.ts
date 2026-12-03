@@ -507,7 +507,8 @@ export async function handleDriveDisconnect(_req: IncomingMessage, res: ServerRe
  */
 export async function handleInitiateUpload(
   body: any,
-  res: ServerResponse
+  res: ServerResponse,
+  reqOrigin?: string
 ): Promise<void> {
   const { filename, fileSize, mimeType, lessonId, courseId, moduleId, deferLessonUpdate } = body;
 
@@ -541,14 +542,19 @@ export async function handleInitiateUpload(
     description: `Cakexperiment Lesson Video | Original: ${filename}`
   };
 
+  const initHeaders: Record<string, string> = {
+    Authorization: `Bearer ${accessToken}`,
+    'Content-Type': 'application/json; charset=UTF-8',
+    'X-Upload-Content-Type': mimeType || 'video/mp4',
+    'X-Upload-Content-Length': String(fileSize)
+  };
+  if (reqOrigin) {
+    initHeaders['Origin'] = reqOrigin;
+  }
+
   const initRes = await fetch(`${GOOGLE_UPLOAD_API}/files?uploadType=resumable`, {
     method: 'POST',
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      'Content-Type': 'application/json; charset=UTF-8',
-      'X-Upload-Content-Type': mimeType || 'video/mp4',
-      'X-Upload-Content-Length': String(fileSize)
-    },
+    headers: initHeaders,
     body: JSON.stringify(metadata)
   });
 
@@ -607,30 +613,13 @@ export async function handleInitiateUpload(
   res.end(JSON.stringify({
     success: true,
     uploadSessionId: sessionToken,
-    chunkSizeRecommended: 4 * 1024 * 1024 // 4 MB chunks (safe for Vercel serverless 4.5 MB payload limit, 16x 256KB Google Drive blocks)
+    resumableUrl,
+    chunkSizeRecommended: 8 * 1024 * 1024, // 8 MB direct to Google Drive (32x 256KB)
+    proxyChunkSizeRecommended: 1536 * 1024 // 1.5 MB fallback through Vercel serverless
   }));
 }
 
-/**
- * POST /api/admin/videos/upload-chunk
- * Receives a 2 MB chunk from the admin dashboard and streams it to the private Google Drive resumable session.
- * Query: ?sessionId=...&start=...&end=...&total=...
- */
-export async function handleUploadChunk(
-  req: IncomingMessage,
-  res: ServerResponse,
-  parsedUrl: URL
-): Promise<void> {
-  const sessionId = parsedUrl.searchParams.get('sessionId');
-  const start = parseInt(parsedUrl.searchParams.get('start') || '0', 10);
-  const total = parseInt(parsedUrl.searchParams.get('total') || '0', 10);
-
-  if (!sessionId) {
-    res.statusCode = 404;
-    res.end(JSON.stringify({ error: 'Upload session not found or expired. Please retry.' }));
-    return;
-  }
-
+async function getUploadSessionById(sessionId: string) {
   let session = activeUploadSessions.get(sessionId);
   if (!session) {
     try {
@@ -660,6 +649,111 @@ export async function handleUploadChunk(
       // Ignore DB lookup error if table doesn't exist yet
     }
   }
+  return session;
+}
+
+async function finalizeCompletedUpload(
+  sessionId: string,
+  session: {
+    lessonId: string;
+    filename: string;
+    fileSize: number;
+    mimeType: string;
+    deferLessonUpdate?: boolean;
+  },
+  driveFileId: string
+) {
+  const sql = getDb();
+  const streamReference = `/api/videos/stream/${session.lessonId}?v=${Date.now()}`;
+
+  // When deferLessonUpdate is true, wait for Admin to click Save Changes before updating DB & deleting old Drive file
+  if (!session.deferLessonUpdate) {
+    let oldDriveFileId: string | null = null;
+    try {
+      const prevRows = await sql`SELECT drive_file_id FROM lessons WHERE id = ${session.lessonId} LIMIT 1;`;
+      if (prevRows.length > 0 && prevRows[0].drive_file_id && prevRows[0].drive_file_id !== driveFileId) {
+        oldDriveFileId = prevRows[0].drive_file_id;
+      }
+    } catch {}
+
+    await sql`
+      UPDATE lessons
+      SET drive_file_id = ${driveFileId},
+          video_filename = ${session.filename},
+          video_size = ${session.fileSize},
+          video_mime = ${session.mimeType},
+          video_reference = ${streamReference},
+          video_uploaded_at = NOW()
+      WHERE id = ${session.lessonId};
+    `;
+
+    if (oldDriveFileId) {
+      await deleteDriveFileById(oldDriveFileId);
+    }
+  }
+
+  activeUploadSessions.delete(sessionId);
+  try {
+    await sql`DELETE FROM drive_upload_sessions WHERE id = ${sessionId};`;
+  } catch {}
+
+  return {
+    status: 'complete',
+    success: true,
+    lessonId: session.lessonId,
+    videoReference: streamReference,
+    streamUrl: streamReference,
+    driveFileId,
+    filename: session.filename,
+    size: session.fileSize,
+    message: 'Video successfully uploaded and configured in Google Drive.'
+  };
+}
+
+export async function handleCompleteDirectUpload(
+  body: any,
+  res: ServerResponse
+): Promise<void> {
+  const { sessionId, driveFileId } = body || {};
+  if (!sessionId || !driveFileId) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: 'Missing sessionId or driveFileId.' }));
+    return;
+  }
+
+  const session = await getUploadSessionById(sessionId);
+  if (!session) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: 'Upload session not found or expired.' }));
+    return;
+  }
+
+  const result = await finalizeCompletedUpload(sessionId, session, driveFileId);
+  res.statusCode = 200;
+  res.end(JSON.stringify(result));
+}
+
+/**
+ * POST /api/admin/videos/upload-chunk
+ * Receives a 2 MB chunk from the admin dashboard and streams it to the private Google Drive resumable session.
+ * Query: ?sessionId=...&start=...&end=...&total=...
+ */
+export async function handleUploadChunk(
+  req: IncomingMessage,
+  res: ServerResponse,
+  parsedUrl: URL
+): Promise<void> {
+  const sessionId = parsedUrl.searchParams.get('sessionId');
+  const start = parseInt(parsedUrl.searchParams.get('start') || '0', 10);
+  const total = parseInt(parsedUrl.searchParams.get('total') || '0', 10);
+
+  if (!sessionId) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: 'Upload session not found or expired. Please retry.' }));
+    return;
+  }
+
+  const session = await getUploadSessionById(sessionId);
 
   if (!session) {
     res.statusCode = 404;
@@ -708,55 +802,9 @@ export async function handleUploadChunk(
   // Google Drive returns 200 or 201 when upload is complete!
   if (driveRes.status === 200 || driveRes.status === 201) {
     const fileData = (await driveRes.json()) as { id: string; name: string; size?: string };
-    const driveFileId = fileData.id;
-
-    const sql = getDb();
-    const streamReference = `/api/videos/stream/${session.lessonId}?v=${Date.now()}`;
-
-    // When deferLessonUpdate is true, wait for Admin to click Save Changes before updating DB & deleting old Drive file
-    if (!session.deferLessonUpdate) {
-      let oldDriveFileId: string | null = null;
-      try {
-        const prevRows = await sql`SELECT drive_file_id FROM lessons WHERE id = ${session.lessonId} LIMIT 1;`;
-        if (prevRows.length > 0 && prevRows[0].drive_file_id && prevRows[0].drive_file_id !== driveFileId) {
-          oldDriveFileId = prevRows[0].drive_file_id;
-        }
-      } catch {}
-
-      await sql`
-        UPDATE lessons
-        SET drive_file_id = ${driveFileId},
-            video_filename = ${session.filename},
-            video_size = ${session.fileSize},
-            video_mime = ${session.mimeType},
-            video_reference = ${streamReference},
-            video_uploaded_at = NOW()
-        WHERE id = ${session.lessonId};
-      `;
-
-      if (oldDriveFileId) {
-        await deleteDriveFileById(oldDriveFileId);
-      }
-    }
-
-    // Clean up active session
-    activeUploadSessions.delete(sessionId);
-    try {
-      await sql`DELETE FROM drive_upload_sessions WHERE id = ${sessionId};`;
-    } catch {}
-
+    const result = await finalizeCompletedUpload(sessionId, session, fileData.id);
     res.statusCode = 200;
-    res.end(JSON.stringify({
-      status: 'complete',
-      success: true,
-      lessonId: session.lessonId,
-      videoReference: streamReference,
-      streamUrl: streamReference,
-      driveFileId: driveFileId,
-      filename: session.filename,
-      size: session.fileSize,
-      message: 'Video successfully uploaded and configured in Google Drive.'
-    }));
+    res.end(JSON.stringify(result));
     return;
   }
 

@@ -27,6 +27,7 @@ import {
   handleDriveDisconnect,
   handleInitiateUpload,
   handleUploadChunk,
+  handleCompleteDirectUpload,
   handleDeleteVideo,
   handleVideoStream,
   deleteDriveFileById
@@ -522,7 +523,20 @@ export async function handleNeonApi(req: IncomingMessage, res: ServerResponse, n
         return;
       }
       const body = await readJsonBody(req);
-      await handleInitiateUpload(body, res);
+      const reqOrigin = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+      await handleInitiateUpload(body, res, reqOrigin);
+      return;
+    }
+
+    if (pathname === '/api/admin/videos/complete-upload' && req.method === 'POST') {
+      const adminSession = await getAuthenticatedUser(req);
+      if (!adminSession || adminSession.role !== 'ADMIN') {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: 'Admin authentication required.' }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      await handleCompleteDirectUpload(body, res);
       return;
     }
 

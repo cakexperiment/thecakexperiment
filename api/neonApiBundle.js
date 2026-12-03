@@ -60797,7 +60797,7 @@ async function handleDriveDisconnect(_req, res) {
   res.statusCode = 200;
   res.end(JSON.stringify({ success: true, message: "Google Drive storage disconnected." }));
 }
-async function handleInitiateUpload(body, res) {
+async function handleInitiateUpload(body, res, reqOrigin) {
   const { filename, fileSize, mimeType, lessonId, courseId, moduleId, deferLessonUpdate } = body;
   if (!filename || !fileSize || !lessonId) {
     res.statusCode = 400;
@@ -60820,14 +60820,18 @@ async function handleInitiateUpload(body, res) {
     parents: folderId ? [folderId] : void 0,
     description: `Cakexperiment Lesson Video | Original: ${filename}`
   };
+  const initHeaders = {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json; charset=UTF-8",
+    "X-Upload-Content-Type": mimeType || "video/mp4",
+    "X-Upload-Content-Length": String(fileSize)
+  };
+  if (reqOrigin) {
+    initHeaders["Origin"] = reqOrigin;
+  }
   const initRes = await fetch(`${GOOGLE_UPLOAD_API}/files?uploadType=resumable`, {
     method: "POST",
-    headers: {
-      Authorization: `Bearer ${accessToken}`,
-      "Content-Type": "application/json; charset=UTF-8",
-      "X-Upload-Content-Type": mimeType || "video/mp4",
-      "X-Upload-Content-Length": String(fileSize)
-    },
+    headers: initHeaders,
     body: JSON.stringify(metadata)
   });
   if (!initRes.ok) {
@@ -60880,19 +60884,14 @@ async function handleInitiateUpload(body, res) {
   res.end(JSON.stringify({
     success: true,
     uploadSessionId: sessionToken,
-    chunkSizeRecommended: 4 * 1024 * 1024
-    // 4 MB chunks (safe for Vercel serverless 4.5 MB payload limit, 16x 256KB Google Drive blocks)
+    resumableUrl,
+    chunkSizeRecommended: 8 * 1024 * 1024,
+    // 8 MB direct to Google Drive (32x 256KB)
+    proxyChunkSizeRecommended: 1536 * 1024
+    // 1.5 MB fallback through Vercel serverless
   }));
 }
-async function handleUploadChunk(req, res, parsedUrl) {
-  const sessionId = parsedUrl.searchParams.get("sessionId");
-  const start = parseInt(parsedUrl.searchParams.get("start") || "0", 10);
-  const total = parseInt(parsedUrl.searchParams.get("total") || "0", 10);
-  if (!sessionId) {
-    res.statusCode = 404;
-    res.end(JSON.stringify({ error: "Upload session not found or expired. Please retry." }));
-    return;
-  }
+async function getUploadSessionById(sessionId) {
   let session = activeUploadSessions.get(sessionId);
   if (!session) {
     try {
@@ -60921,6 +60920,78 @@ async function handleUploadChunk(req, res, parsedUrl) {
     } catch {
     }
   }
+  return session;
+}
+async function finalizeCompletedUpload(sessionId, session, driveFileId) {
+  const sql = getDb();
+  const streamReference = `/api/videos/stream/${session.lessonId}?v=${Date.now()}`;
+  if (!session.deferLessonUpdate) {
+    let oldDriveFileId = null;
+    try {
+      const prevRows = await sql`SELECT drive_file_id FROM lessons WHERE id = ${session.lessonId} LIMIT 1;`;
+      if (prevRows.length > 0 && prevRows[0].drive_file_id && prevRows[0].drive_file_id !== driveFileId) {
+        oldDriveFileId = prevRows[0].drive_file_id;
+      }
+    } catch {
+    }
+    await sql`
+      UPDATE lessons
+      SET drive_file_id = ${driveFileId},
+          video_filename = ${session.filename},
+          video_size = ${session.fileSize},
+          video_mime = ${session.mimeType},
+          video_reference = ${streamReference},
+          video_uploaded_at = NOW()
+      WHERE id = ${session.lessonId};
+    `;
+    if (oldDriveFileId) {
+      await deleteDriveFileById(oldDriveFileId);
+    }
+  }
+  activeUploadSessions.delete(sessionId);
+  try {
+    await sql`DELETE FROM drive_upload_sessions WHERE id = ${sessionId};`;
+  } catch {
+  }
+  return {
+    status: "complete",
+    success: true,
+    lessonId: session.lessonId,
+    videoReference: streamReference,
+    streamUrl: streamReference,
+    driveFileId,
+    filename: session.filename,
+    size: session.fileSize,
+    message: "Video successfully uploaded and configured in Google Drive."
+  };
+}
+async function handleCompleteDirectUpload(body, res) {
+  const { sessionId, driveFileId } = body || {};
+  if (!sessionId || !driveFileId) {
+    res.statusCode = 400;
+    res.end(JSON.stringify({ error: "Missing sessionId or driveFileId." }));
+    return;
+  }
+  const session = await getUploadSessionById(sessionId);
+  if (!session) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: "Upload session not found or expired." }));
+    return;
+  }
+  const result = await finalizeCompletedUpload(sessionId, session, driveFileId);
+  res.statusCode = 200;
+  res.end(JSON.stringify(result));
+}
+async function handleUploadChunk(req, res, parsedUrl) {
+  const sessionId = parsedUrl.searchParams.get("sessionId");
+  const start = parseInt(parsedUrl.searchParams.get("start") || "0", 10);
+  const total = parseInt(parsedUrl.searchParams.get("total") || "0", 10);
+  if (!sessionId) {
+    res.statusCode = 404;
+    res.end(JSON.stringify({ error: "Upload session not found or expired. Please retry." }));
+    return;
+  }
+  const session = await getUploadSessionById(sessionId);
   if (!session) {
     res.statusCode = 404;
     res.end(JSON.stringify({ error: "Upload session not found or expired. Please retry." }));
@@ -60958,49 +61029,9 @@ async function handleUploadChunk(req, res, parsedUrl) {
   }
   if (driveRes.status === 200 || driveRes.status === 201) {
     const fileData = await driveRes.json();
-    const driveFileId = fileData.id;
-    const sql = getDb();
-    const streamReference = `/api/videos/stream/${session.lessonId}?v=${Date.now()}`;
-    if (!session.deferLessonUpdate) {
-      let oldDriveFileId = null;
-      try {
-        const prevRows = await sql`SELECT drive_file_id FROM lessons WHERE id = ${session.lessonId} LIMIT 1;`;
-        if (prevRows.length > 0 && prevRows[0].drive_file_id && prevRows[0].drive_file_id !== driveFileId) {
-          oldDriveFileId = prevRows[0].drive_file_id;
-        }
-      } catch {
-      }
-      await sql`
-        UPDATE lessons
-        SET drive_file_id = ${driveFileId},
-            video_filename = ${session.filename},
-            video_size = ${session.fileSize},
-            video_mime = ${session.mimeType},
-            video_reference = ${streamReference},
-            video_uploaded_at = NOW()
-        WHERE id = ${session.lessonId};
-      `;
-      if (oldDriveFileId) {
-        await deleteDriveFileById(oldDriveFileId);
-      }
-    }
-    activeUploadSessions.delete(sessionId);
-    try {
-      await sql`DELETE FROM drive_upload_sessions WHERE id = ${sessionId};`;
-    } catch {
-    }
+    const result = await finalizeCompletedUpload(sessionId, session, fileData.id);
     res.statusCode = 200;
-    res.end(JSON.stringify({
-      status: "complete",
-      success: true,
-      lessonId: session.lessonId,
-      videoReference: streamReference,
-      streamUrl: streamReference,
-      driveFileId,
-      filename: session.filename,
-      size: session.fileSize,
-      message: "Video successfully uploaded and configured in Google Drive."
-    }));
+    res.end(JSON.stringify(result));
     return;
   }
   const errText = await driveRes.text();
@@ -61558,7 +61589,19 @@ async function handleNeonApi(req, res, next) {
         return;
       }
       const body = await readJsonBody(req);
-      await handleInitiateUpload(body, res);
+      const reqOrigin = typeof req.headers.origin === "string" ? req.headers.origin : void 0;
+      await handleInitiateUpload(body, res, reqOrigin);
+      return;
+    }
+    if (pathname === "/api/admin/videos/complete-upload" && req.method === "POST") {
+      const adminSession = await getAuthenticatedUser(req);
+      if (!adminSession || adminSession.role !== "ADMIN") {
+        res.statusCode = 403;
+        res.end(JSON.stringify({ error: "Admin authentication required." }));
+        return;
+      }
+      const body = await readJsonBody(req);
+      await handleCompleteDirectUpload(body, res);
       return;
     }
     if (pathname === "/api/admin/videos/upload-chunk" && req.method === "POST") {
