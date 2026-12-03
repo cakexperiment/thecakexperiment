@@ -793,27 +793,42 @@ export const Home: React.FC = () => {
 
         <style>{`
           .hero-section {
-            background-image: url('/images/cake-hero.png');
-            background-size: cover;
-            background-repeat: no-repeat;
-            background-position: 84% center;
+            background-color: #FFFFFF;
+            background-image: none;
+          }
+          .hero-parallax-bg {
+            top: 84px !important;
+            height: calc(100% - 84px) !important;
+            background-color: #FFFFFF;
+            background-image: url('/images/cake-hero.png') !important;
+            background-size: auto 90% !important;
+            background-repeat: no-repeat !important;
+            background-position: 92% bottom !important;
           }
           @media (max-width: 1200px) {
-            .hero-section {
-              background-position: 88% center;
+            .hero-parallax-bg {
+              top: 80px !important;
+              height: calc(100% - 80px) !important;
+              background-size: auto 84% !important;
+              background-position: 95% bottom !important;
             }
           }
           @media (max-width: 900px) {
             .hero-section {
+              background-image: none !important;
+            }
+            .hero-parallax-bg {
+              top: 72px !important;
+              height: calc(100% - 72px) !important;
               background-image: url('/images/cake-hero.png') !important;
-              background-size: cover !important;
-              background-position: 82% center !important;
+              background-size: contain !important;
+              background-position: center bottom !important;
             }
             .hero-badge {
               display: none !important;
             }
             .hero-fade-overlay {
-              background: linear-gradient(to bottom, rgba(255, 248, 245, 0.88) 0%, rgba(255, 248, 245, 0.70) 50%, rgba(255, 248, 245, 0.35) 100%) !important;
+              background: linear-gradient(to bottom, rgba(255, 248, 245, 0.92) 0%, rgba(255, 248, 245, 0.72) 48%, rgba(255, 248, 245, 0.25) 100%) !important;
             }
           }
         `}</style>
