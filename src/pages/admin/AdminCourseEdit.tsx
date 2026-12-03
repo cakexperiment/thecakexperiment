@@ -26,7 +26,8 @@ import {
   Paperclip,
   Upload,
   ExternalLink,
-  ImagePlus
+  ImagePlus,
+  Edit
 } from 'lucide-react';
 import { optimizeAndUploadProductImage } from '../../services/ecommerceApi';
 
@@ -45,6 +46,9 @@ export const AdminCourseEdit: React.FC = () => {
   const [newCategoryDesc, setNewCategoryDesc] = useState('');
   const [newCategoryImage, setNewCategoryImage] = useState('/images/hero-cake.png');
   const [creatingCategory, setCreatingCategory] = useState(false);
+  const [editingCategoryId, setEditingCategoryId] = useState<string | null>(null);
+  const [pendingCategoryDelete, setPendingCategoryDelete] = useState<Category | null>(null);
+  const [deletingCategory, setDeletingCategory] = useState(false);
   const [categoryError, setCategoryError] = useState<string | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<{
     type: 'module' | 'lesson';
@@ -224,8 +228,13 @@ export const AdminCourseEdit: React.FC = () => {
     const catSlug = trimmedName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
     try {
       const token = localStorage.getItem('cakexperiment_auth_token');
-      const res = await fetch('/api/admin/categories', {
-        method: 'POST',
+      const isEditingCat = Boolean(editingCategoryId);
+      const endpoint = isEditingCat ? `/api/admin/categories/${editingCategoryId}` : '/api/admin/categories';
+      const method = isEditingCat ? 'PUT' : 'POST';
+
+      const res = await fetch(endpoint, {
+        method,
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -238,17 +247,16 @@ export const AdminCourseEdit: React.FC = () => {
         })
       });
 
-      let createdCat: Category | null = null;
+      let savedCat: Category | null = null;
       if (res.ok) {
         const data = await res.json();
-        createdCat = data.category || null;
+        savedCat = data.category || null;
       }
 
-      if (!createdCat) {
-        // Fallback to local storage if backend is offline
+      if (!savedCat) {
         const nowIso = new Date().toISOString();
-        createdCat = {
-          id: `cat-${Date.now()}`,
+        savedCat = {
+          id: editingCategoryId || `cat-${Date.now()}`,
           name: trimmedName,
           slug: catSlug,
           description: newCategoryDesc.trim() || `${trimmedName} masterclasses and techniques.`,
@@ -260,18 +268,66 @@ export const AdminCourseEdit: React.FC = () => {
         };
       }
 
-      const finalCat: Category = createdCat;
-      const updatedList = [...categories, finalCat];
+      const finalCat: Category = savedCat;
+      const updatedList = isEditingCat
+        ? categories.map((c) => (c.id === finalCat.id ? finalCat : c))
+        : [...categories, finalCat];
       setCategories(updatedList);
       storageService.setCategories(updatedList);
       setCategoryId(finalCat.id);
       setNewCategoryName('');
       setNewCategoryDesc('');
+      setNewCategoryImage('/images/hero-cake.png');
+      setEditingCategoryId(null);
       setShowNewCategoryForm(false);
     } catch (err: any) {
-      setCategoryError(err?.message || 'Could not create category.');
+      setCategoryError(err?.message || 'Could not save category.');
     } finally {
       setCreatingCategory(false);
+    }
+  };
+
+  const handleStartEditCategory = (cat: Category) => {
+    setEditingCategoryId(cat.id);
+    setNewCategoryName(cat.name || '');
+    setNewCategoryDesc(cat.description || '');
+    setNewCategoryImage(cat.image || '/images/hero-cake.png');
+    setCategoryError(null);
+    setShowNewCategoryForm(true);
+  };
+
+  const handleConfirmDeleteCategory = async () => {
+    if (!pendingCategoryDelete) return;
+    setDeletingCategory(true);
+    setCategoryError(null);
+    try {
+      const token = localStorage.getItem('cakexperiment_auth_token');
+      const res = await fetch(`/api/admin/categories/${encodeURIComponent(pendingCategoryDelete.id)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {}
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err?.error || 'Failed to delete category.');
+      }
+
+      const remaining = categories.filter((c) => c.id !== pendingCategoryDelete.id);
+      setCategories(remaining);
+      storageService.setCategories(remaining);
+      if (categoryId === pendingCategoryDelete.id) {
+        setCategoryId(remaining[0]?.id || '');
+      }
+      if (editingCategoryId === pendingCategoryDelete.id) {
+        setEditingCategoryId(null);
+        setShowNewCategoryForm(false);
+      }
+      setPendingCategoryDelete(null);
+    } catch (err: any) {
+      setCategoryError(err?.message || 'Could not delete category.');
+      setPendingCategoryDelete(null);
+    } finally {
+      setDeletingCategory(false);
     }
   };
 
@@ -835,13 +891,22 @@ export const AdminCourseEdit: React.FC = () => {
             <button
               type="button"
               onClick={() => {
-                setShowNewCategoryForm((prev) => !prev);
+                setShowNewCategoryForm((prev) => {
+                  const next = !prev;
+                  if (!next) {
+                    setEditingCategoryId(null);
+                    setNewCategoryName('');
+                    setNewCategoryDesc('');
+                    setNewCategoryImage('/images/hero-cake.png');
+                  }
+                  return next;
+                });
                 setCategoryError(null);
               }}
               className="btn btn-secondary"
               style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', borderColor: 'var(--color-berry)', color: 'var(--color-berry)', whiteSpace: 'nowrap' }}
             >
-              <Plus size={16} /> {showNewCategoryForm ? 'Cancel New Category' : 'Add New Category'}
+              <Plus size={16} /> {showNewCategoryForm ? (editingCategoryId ? 'Cancel Edit' : 'Cancel New Category') : 'Add New Category'}
             </button>
           </div>
 
@@ -919,7 +984,7 @@ export const AdminCourseEdit: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <button
                   type="button"
                   disabled={creatingCategory}
@@ -927,7 +992,14 @@ export const AdminCourseEdit: React.FC = () => {
                   className="btn btn-primary"
                   style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', padding: '0.6rem 1.25rem', fontSize: '0.88rem' }}
                 >
-                  <Plus size={15} /> {creatingCategory ? 'Creating Category...' : 'Save & Select Category'}
+                  <Plus size={15} />{' '}
+                  {creatingCategory
+                    ? editingCategoryId
+                      ? 'Saving Category...'
+                      : 'Creating Category...'
+                    : editingCategoryId
+                    ? 'Save Category Changes'
+                    : 'Save & Select Category'}
                 </button>
               </div>
             </div>
@@ -938,10 +1010,17 @@ export const AdminCourseEdit: React.FC = () => {
             {categories.map((c) => {
               const selected = categoryId === c.id;
               return (
-                <button
+                <div
                   key={c.id}
-                  type="button"
+                  role="button"
+                  tabIndex={0}
                   onClick={() => setCategoryId(c.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setCategoryId(c.id);
+                    }
+                  }}
                   style={{
                     textAlign: 'left',
                     padding: '0.85rem',
@@ -960,6 +1039,9 @@ export const AdminCourseEdit: React.FC = () => {
                     <img
                       src={c.image || '/images/hero-cake.png'}
                       alt={c.name}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).src = '/images/hero-cake.png';
+                      }}
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                     {selected && (
@@ -967,6 +1049,62 @@ export const AdminCourseEdit: React.FC = () => {
                         <CheckCircle2 size={12} /> Selected
                       </div>
                     )}
+                    <div
+                      style={{
+                        position: 'absolute',
+                        top: '8px',
+                        left: '8px',
+                        display: 'flex',
+                        gap: '0.35rem'
+                      }}
+                    >
+                      <button
+                        type="button"
+                        title="Edit category"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleStartEditCategory(c);
+                        }}
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(92, 26, 41, 0.15)',
+                          backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                          color: 'var(--color-plum)',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.08)'
+                        }}
+                      >
+                        <Edit size={13} />
+                      </button>
+                      <button
+                        type="button"
+                        title="Delete category"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setPendingCategoryDelete(c);
+                        }}
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '8px',
+                          border: '1px solid rgba(211, 47, 47, 0.2)',
+                          backgroundColor: 'rgba(255, 255, 255, 0.94)',
+                          color: '#D32F2F',
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer',
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.08)'
+                        }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
                   </div>
                   <div style={{ fontWeight: 700, fontSize: '0.96rem', color: 'var(--color-plum)' }}>
                     {c.name}
@@ -974,7 +1112,7 @@ export const AdminCourseEdit: React.FC = () => {
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', lineHeight: 1.4, display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden' }}>
                     {c.description || 'Masterclass discipline'}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -2019,6 +2157,20 @@ export const AdminCourseEdit: React.FC = () => {
         </div>
 
       </form>
+
+      <ConfirmActionModal
+        open={Boolean(pendingCategoryDelete)}
+        title="Delete Course Category?"
+        itemLabel={pendingCategoryDelete ? `"${pendingCategoryDelete.name}"` : undefined}
+        description={
+          pendingCategoryDelete && (pendingCategoryDelete.courseCount || 0) > 0
+            ? `This category has ${pendingCategoryDelete.courseCount} course(s) linked to it. Deleting it will permanently remove this category and its linked courses from Neon PostgreSQL.`
+            : 'This will permanently delete this course category from Neon PostgreSQL.'
+        }
+        confirmLabel={deletingCategory ? 'Deleting...' : 'Delete Category'}
+        onCancel={() => setPendingCategoryDelete(null)}
+        onConfirm={handleConfirmDeleteCategory}
+      />
 
       <ConfirmActionModal
         open={Boolean(pendingRemoval)}
