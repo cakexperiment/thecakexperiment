@@ -523,9 +523,9 @@ export const Navbar: React.FC = () => {
       <style>{`
         /* Brand Logo Sizing */
         .navbar-brand-logo {
-          height: 58px;
+          height: 54px;
           width: auto;
-          max-width: 195px;
+          max-width: 220px;
           object-fit: contain;
           display: block;
           mix-blend-mode: multiply;
@@ -848,8 +848,8 @@ export const Navbar: React.FC = () => {
               - Slightly smaller padding */
         @media (max-width: 640px) {
           .navbar-brand-logo {
-            height: 38px;
-            max-width: 120px;
+            height: 44px;
+            max-width: 150px;
           }
           .navbar-icon-btn {
             width: 38px;
@@ -888,8 +888,8 @@ export const Navbar: React.FC = () => {
             border-radius: 50% !important;
           }
           .navbar-brand-logo {
-            height: 34px;
-            max-width: 105px;
+            height: 40px;
+            max-width: 135px;
           }
           .mobile-nav-drawer {
             padding: 1.15rem 1.25rem;
@@ -901,8 +901,8 @@ export const Navbar: React.FC = () => {
 
         @media (max-width: 340px) {
           .navbar-brand-logo {
-            height: 30px;
-            max-width: 90px;
+            height: 36px;
+            max-width: 115px;
           }
         }
       `}</style>

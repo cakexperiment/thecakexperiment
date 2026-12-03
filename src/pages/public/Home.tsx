@@ -1647,8 +1647,8 @@ export const Home: React.FC = () => {
               <div
                 className="reveal-on-scroll founder-portrait-wrap"
                 style={{
-                  WebkitMaskImage: 'radial-gradient(ellipse at center, #000000 50%, rgba(0, 0, 0, 0.8) 65%, rgba(0, 0, 0, 0.25) 80%, transparent 92%)',
-                  maskImage: 'radial-gradient(ellipse at center, #000000 50%, rgba(0, 0, 0, 0.8) 65%, rgba(0, 0, 0, 0.25) 80%, transparent 92%)',
+                  WebkitMaskImage: 'radial-gradient(ellipse 64% 72% at center, #000000 38%, rgba(0, 0, 0, 0.55) 54%, transparent 72%)',
+                  maskImage: 'radial-gradient(ellipse 64% 72% at center, #000000 38%, rgba(0, 0, 0, 0.55) 54%, transparent 72%)',
                   WebkitMaskSize: '100% 100%',
                   maskSize: '100% 100%',
                   WebkitMaskRepeat: 'no-repeat',
@@ -1660,8 +1660,10 @@ export const Home: React.FC = () => {
                   alt="Anisha Arthur - Founder & Cake Artist"
                   className="founder-direct-img"
                   style={{
-                    WebkitMaskImage: 'radial-gradient(ellipse at center, #000000 50%, rgba(0, 0, 0, 0.8) 65%, rgba(0, 0, 0, 0.25) 80%, transparent 92%)',
-                    maskImage: 'radial-gradient(ellipse at center, #000000 50%, rgba(0, 0, 0, 0.8) 65%, rgba(0, 0, 0, 0.25) 80%, transparent 92%)',
+                    borderRadius: 0,
+                    boxShadow: 'none',
+                    WebkitMaskImage: 'radial-gradient(ellipse 64% 72% at center, #000000 38%, rgba(0, 0, 0, 0.55) 54%, transparent 72%)',
+                    maskImage: 'radial-gradient(ellipse 64% 72% at center, #000000 38%, rgba(0, 0, 0, 0.55) 54%, transparent 72%)',
                     WebkitMaskSize: '100% 100%',
                     maskSize: '100% 100%',
                     WebkitMaskRepeat: 'no-repeat',
