@@ -203,6 +203,7 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
       let finalStreamUrl = '';
       let finalDriveFileId = '';
       let usedDirectUpload = Boolean(resumableUrl);
+      let activeSessionId = uploadSessionId;
 
       // Step 2A: Fast Direct Browser -> Google Drive Upload (8 MB chunks, bypasses Vercel 10s/4.5MB limits)
       if (usedDirectUpload && resumableUrl) {
@@ -211,6 +212,7 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
         setTotalChunks(directChunks);
         setCurrentChunk(0);
 
+        let directBytesSent = 0;
         try {
           for (let i = 0; i < directChunks; i++) {
             if (abortController.signal.aborted) {
@@ -222,21 +224,32 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
             setCurrentChunk(i + 1);
 
             const driveRes = await retryAsync(async () => {
-              const r = await fetch(resumableUrl, {
-                method: 'PUT',
-                headers: {
-                  'Content-Range': `bytes ${start}-${end - 1}/${file.size}`
-                },
-                body: chunkBlob,
-                signal: abortController.signal
-              });
-              // Google Drive returns 308 while in progress, 200/201 when complete
-              if (r.status !== 308 && r.status !== 200 && r.status !== 201) {
-                throw new Error(`Direct upload status ${r.status}`);
+              const chunkTimeoutCtrl = new AbortController();
+              const onParentAbort = () => chunkTimeoutCtrl.abort();
+              abortController.signal.addEventListener('abort', onParentAbort, { once: true });
+              // Fail fast (10s on first chunk, 45s on subsequent) so stalled CORS/sockets never hang at 0%
+              const timer = setTimeout(() => chunkTimeoutCtrl.abort(), i === 0 ? 10000 : 45000);
+              try {
+                const r = await fetch(resumableUrl, {
+                  method: 'PUT',
+                  headers: {
+                    'Content-Range': `bytes ${start}-${end - 1}/${file.size}`
+                  },
+                  body: chunkBlob,
+                  signal: chunkTimeoutCtrl.signal
+                });
+                // Google Drive returns 308 while in progress, 200/201 when complete
+                if (r.status !== 308 && r.status !== 200 && r.status !== 201) {
+                  throw new Error(`Direct upload status ${r.status}`);
+                }
+                return r;
+              } finally {
+                clearTimeout(timer);
+                abortController.signal.removeEventListener('abort', onParentAbort);
               }
-              return r;
-            });
+            }, i === 0 ? 1 : 3);
 
+            directBytesSent = end;
             setUploadedBytes(end);
             setProgressPercent(Math.round((end / file.size) * 100));
 
@@ -250,7 +263,7 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
                   ...authHeaders
                 },
                 body: JSON.stringify({
-                  sessionId: uploadSessionId,
+                  sessionId: activeSessionId,
                   driveFileId: driveData.id
                 }),
                 signal: abortController.signal
@@ -266,9 +279,33 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
           }
         } catch (directErr: any) {
           if (abortController.signal.aborted) throw directErr;
-          // If direct CORS/network PUT failed before completing, fall back to small 1.5 MB proxy chunks
           console.warn('Direct Google Drive upload unavailable, falling back to chunked proxy:', directErr?.message);
           usedDirectUpload = false;
+          // If partial bytes were already sent to the direct session, initiate a clean session for proxy fallback
+          if (directBytesSent > 0) {
+            setUploadedBytes(0);
+            setProgressPercent(0);
+            const reInitRes = await fetch('/api/admin/videos/initiate-upload', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json', ...authHeaders },
+              body: JSON.stringify({
+                filename: file.name,
+                fileSize: file.size,
+                mimeType: file.type || 'video/mp4',
+                lessonId,
+                courseId: courseId || 'temp',
+                moduleId: moduleId || 'temp',
+                deferLessonUpdate: true
+              }),
+              signal: abortController.signal
+            });
+            if (!reInitRes.ok) {
+              throw new Error('Could not re-initiate fallback upload session.');
+            }
+            const reInitData = await reInitRes.json();
+            activeSessionId = reInitData.uploadSessionId;
+          }
         }
       }
 
@@ -291,25 +328,34 @@ export const LessonVideoUploadButton: React.FC<LessonVideoUploadButtonProps> = (
           setCurrentChunk(i + 1);
 
           const chunkResult = await retryAsync(async () => {
-            const chunkRes = await fetch(
-              `/api/admin/videos/upload-chunk?sessionId=${encodeURIComponent(uploadSessionId)}&start=${start}&end=${end}&total=${file.size}`,
-              {
-                method: 'POST',
-                credentials: 'include',
-                headers: {
-                  'Content-Type': 'application/octet-stream',
-                  ...authHeaders
-                },
-                body: chunkBlob,
-                signal: abortController.signal
-              }
-            );
+            const chunkTimeoutCtrl = new AbortController();
+            const onParentAbort = () => chunkTimeoutCtrl.abort();
+            abortController.signal.addEventListener('abort', onParentAbort, { once: true });
+            const timer = setTimeout(() => chunkTimeoutCtrl.abort(), 25000);
+            try {
+              const chunkRes = await fetch(
+                `/api/admin/videos/upload-chunk?sessionId=${encodeURIComponent(activeSessionId)}&start=${start}&end=${end}&total=${file.size}`,
+                {
+                  method: 'POST',
+                  credentials: 'include',
+                  headers: {
+                    'Content-Type': 'application/octet-stream',
+                    ...authHeaders
+                  },
+                  body: chunkBlob,
+                  signal: chunkTimeoutCtrl.signal
+                }
+              );
 
-            if (!chunkRes.ok) {
-              const chunkErr = await chunkRes.json().catch(() => ({}));
-              throw new Error(chunkErr.error || `Chunk ${i + 1}/${proxyChunks} upload failed.`);
+              if (!chunkRes.ok) {
+                const chunkErr = await chunkRes.json().catch(() => ({}));
+                throw new Error(chunkErr.error || `Chunk ${i + 1}/${proxyChunks} upload failed.`);
+              }
+              return chunkRes.json();
+            } finally {
+              clearTimeout(timer);
+              abortController.signal.removeEventListener('abort', onParentAbort);
             }
-            return chunkRes.json();
           });
 
           setUploadedBytes(end);

@@ -2519,7 +2519,9 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
       if (r.drive_file_id) existingLessonDriveMap.set(r.id, r.drive_file_id);
     }
   } catch {}
-  const driveIdsToDelete: string[] = [];
+  const driveIdsToDelete: string[] = Array.isArray(data.driveIdsToDelete)
+    ? data.driveIdsToDelete.filter((id: any) => typeof id === 'string' && id.trim() !== '')
+    : [];
 
   // Upsert modules & lessons and clean up removed ones
   const validModIds: string[] = [];
@@ -2617,7 +2619,15 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
   `;
 
   // Delete previous Google Drive videos that were replaced or removed now that Save Changes succeeded
-  for (const oldDriveId of driveIdsToDelete) {
+  const activeDriveIds = new Set<string>();
+  for (const mod of incomingModules) {
+    for (const les of (Array.isArray(mod.lessons) ? mod.lessons : [])) {
+      const id = les.driveFileId || les.drive_file_id;
+      if (id) activeDriveIds.add(id);
+    }
+  }
+  const uniqueDriveDeletes = Array.from(new Set(driveIdsToDelete)).filter((id) => !activeDriveIds.has(id));
+  for (const oldDriveId of uniqueDriveDeletes) {
     await deleteDriveFileById(oldDriveId);
   }
 

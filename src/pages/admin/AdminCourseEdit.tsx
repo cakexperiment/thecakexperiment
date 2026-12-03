@@ -89,6 +89,7 @@ export const AdminCourseEdit: React.FC = () => {
   // Tab 3: Curriculum State
   const [modules, setModules] = useState<Module[]>([]);
   const [courseDbId, setCourseDbId] = useState<string>('');
+  const replacedDriveIdsRef = useRef<string[]>([]);
 
   const [isSaving, setIsSaving] = useState(false);
 
@@ -647,7 +648,8 @@ export const AdminCourseEdit: React.FC = () => {
           modulesCount: modules.length,
           lessonsCount: totalLessonCount,
           learning_outcomes: cleanOutcomes,
-          equipment_needed: cleanEquip
+          equipment_needed: cleanEquip,
+          driveIdsToDelete: Array.from(new Set(replacedDriveIdsRef.current))
         })
       });
 
@@ -655,6 +657,7 @@ export const AdminCourseEdit: React.FC = () => {
         const errJson = await res.json().catch(() => null);
         throw new Error(errJson?.error || `Server responded with HTTP ${res.status}`);
       }
+      replacedDriveIdsRef.current = [];
       const savedJson = await res.json().catch(() => null);
       if (savedJson?.course) {
         storageService.saveCourse(savedJson.course);
@@ -2087,6 +2090,11 @@ export const AdminCourseEdit: React.FC = () => {
                               }}
                               onVideoUploaded={(streamUrl, driveFileId, filename, size, durationFormatted, durationSeconds) => {
                                 setModules((prev) => {
+                                  const prevLesson = prev[mIdx]?.lessons?.[lIdx];
+                                  const prevDriveId = (prevLesson as any)?.driveFileId;
+                                  if (prevDriveId && prevDriveId !== driveFileId) {
+                                    replacedDriveIdsRef.current.push(prevDriveId);
+                                  }
                                   const next = prev.map((m, mi) =>
                                     mi === mIdx
                                       ? {
@@ -2114,12 +2122,30 @@ export const AdminCourseEdit: React.FC = () => {
                                 });
                               }}
                               onVideoRemoved={() => {
-                                const updated = [...modules];
-                                updated[mIdx].lessons[lIdx].videoReference = '';
-                                (updated[mIdx].lessons[lIdx] as any).driveFileId = undefined;
-                                (updated[mIdx].lessons[lIdx] as any).videoFilename = undefined;
-                                (updated[mIdx].lessons[lIdx] as any).videoSize = undefined;
-                                setModules(updated);
+                                setModules((prev) => {
+                                  const prevDriveId = (prev[mIdx]?.lessons?.[lIdx] as any)?.driveFileId;
+                                  if (prevDriveId) {
+                                    replacedDriveIdsRef.current.push(prevDriveId);
+                                  }
+                                  return prev.map((m, mi) =>
+                                    mi === mIdx
+                                      ? {
+                                          ...m,
+                                          lessons: m.lessons.map((l, li) =>
+                                            li === lIdx
+                                              ? {
+                                                  ...l,
+                                                  videoReference: '',
+                                                  driveFileId: undefined,
+                                                  videoFilename: undefined,
+                                                  videoSize: undefined
+                                                }
+                                              : l
+                                          )
+                                        }
+                                      : m
+                                  );
+                                });
                               }}
                             />
                             <button

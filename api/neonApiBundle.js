@@ -63262,7 +63262,7 @@ async function handleAdminSaveCourse(targetCourseId, req, res) {
     }
   } catch {
   }
-  const driveIdsToDelete = [];
+  const driveIdsToDelete = Array.isArray(data.driveIdsToDelete) ? data.driveIdsToDelete.filter((id) => typeof id === "string" && id.trim() !== "") : [];
   const validModIds = [];
   for (let mIdx = 0; mIdx < incomingModules.length; mIdx++) {
     const mod = incomingModules[mIdx];
@@ -63346,7 +63346,15 @@ async function handleAdminSaveCourse(targetCourseId, req, res) {
       updated_at = NOW()
     WHERE id = ${courseId};
   `;
-  for (const oldDriveId of driveIdsToDelete) {
+  const activeDriveIds = /* @__PURE__ */ new Set();
+  for (const mod of incomingModules) {
+    for (const les of Array.isArray(mod.lessons) ? mod.lessons : []) {
+      const id = les.driveFileId || les.drive_file_id;
+      if (id) activeDriveIds.add(id);
+    }
+  }
+  const uniqueDriveDeletes = Array.from(new Set(driveIdsToDelete)).filter((id) => !activeDriveIds.has(id));
+  for (const oldDriveId of uniqueDriveDeletes) {
     await deleteDriveFileById(oldDriveId);
   }
   res.statusCode = 200;
