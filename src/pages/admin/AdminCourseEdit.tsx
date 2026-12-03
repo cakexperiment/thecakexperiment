@@ -109,7 +109,10 @@ export const AdminCourseEdit: React.FC = () => {
       .catch(() => {});
 
     if (id) {
-      fetch(`/api/courses/${id}`)
+      fetch(`/api/courses/${encodeURIComponent(id)}?t=${Date.now()}`, {
+        cache: 'no-store',
+        credentials: 'include'
+      })
         .then(res => (res.ok ? res.json() : null))
         .then(data => {
           const existing = data?.course || storageService.getCourseById(id);
@@ -355,6 +358,7 @@ export const AdminCourseEdit: React.FC = () => {
       const token = localStorage.getItem('cakexperiment_auth_token');
       const res = await fetch('/api/admin/upload-document', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -616,7 +620,9 @@ export const AdminCourseEdit: React.FC = () => {
       learningOutcomes: cleanOutcomes,
       prerequisites: cleanPrereqs,
       equipmentNeeded: cleanEquip,
-      resources: resources.filter((r) => r.title.trim() !== '' && r.url.trim() !== ''),
+      resources: resources
+        .filter((r) => r.url.trim() !== '')
+        .map((r) => ({ ...r, title: r.title.trim() || 'Course Resource', url: r.url.trim() })),
       modules
     };
 
@@ -630,6 +636,7 @@ export const AdminCourseEdit: React.FC = () => {
 
       const res = await fetch(url, {
         method,
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           ...(token ? { Authorization: `Bearer ${token}` } : {})
@@ -647,6 +654,10 @@ export const AdminCourseEdit: React.FC = () => {
       if (!res.ok) {
         const errJson = await res.json().catch(() => null);
         throw new Error(errJson?.error || `Server responded with HTTP ${res.status}`);
+      }
+      const savedJson = await res.json().catch(() => null);
+      if (savedJson?.course) {
+        storageService.saveCourse(savedJson.course);
       }
     } catch (err) {
       console.error('Failed to sync course to Neon database:', err);

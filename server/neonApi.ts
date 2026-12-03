@@ -2405,6 +2405,11 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
   const modulesCount = incomingModules.length;
   const lessonsCount = incomingModules.reduce((acc: number, m: any) => acc + (Array.isArray(m.lessons) ? m.lessons.length : 0), 0);
 
+  const hasOutcomes = Array.isArray(data.learningOutcomes) || Array.isArray(data.learning_outcomes);
+  const hasPrereqs = Array.isArray(data.prerequisites);
+  const hasEquipment = Array.isArray(data.equipmentNeeded) || Array.isArray(data.equipment_needed);
+  const hasResources = Array.isArray(data.resources);
+
   const incomingOutcomes = Array.isArray(data.learningOutcomes) ? data.learningOutcomes : (Array.isArray(data.learning_outcomes) ? data.learning_outcomes : []);
   const incomingPrereqs = Array.isArray(data.prerequisites) ? data.prerequisites : [];
   const incomingEquipment = Array.isArray(data.equipmentNeeded) ? data.equipmentNeeded : (Array.isArray(data.equipment_needed) ? data.equipment_needed : []);
@@ -2450,32 +2455,34 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
   `;
 
   // Upsert dynamic learning outcomes, requirements, and course downloadable resources
-  try {
-    await sql`
-      UPDATE courses SET
-        learning_outcomes = ${JSON.stringify(incomingOutcomes)}::jsonb,
-        prerequisites = ${JSON.stringify(incomingPrereqs)}::jsonb,
-        equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb,
-        resources = ${JSON.stringify(incomingResources)}::jsonb
-      WHERE id = ${courseId};
-    `;
-  } catch {
+  // Only overwrite fields explicitly provided in payload so partial updates never wipe them.
+  if (hasOutcomes || hasPrereqs || hasEquipment || hasResources) {
     try {
-      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS learning_outcomes JSONB DEFAULT '[]'::jsonb;`;
-      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS prerequisites JSONB DEFAULT '[]'::jsonb;`;
-      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS equipment_needed JSONB DEFAULT '[]'::jsonb;`;
-      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS resources JSONB DEFAULT '[]'::jsonb;`;
       await sql`
         UPDATE courses SET
-          learning_outcomes = ${JSON.stringify(incomingOutcomes)}::jsonb,
-          prerequisites = ${JSON.stringify(incomingPrereqs)}::jsonb,
-          equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb,
-          resources = ${JSON.stringify(incomingResources)}::jsonb
+          learning_outcomes = CASE WHEN ${hasOutcomes} THEN ${JSON.stringify(incomingOutcomes)}::jsonb ELSE COALESCE(learning_outcomes, '[]'::jsonb) END,
+          prerequisites = CASE WHEN ${hasPrereqs} THEN ${JSON.stringify(incomingPrereqs)}::jsonb ELSE COALESCE(prerequisites, '[]'::jsonb) END,
+          equipment_needed = CASE WHEN ${hasEquipment} THEN ${JSON.stringify(incomingEquipment)}::jsonb ELSE COALESCE(equipment_needed, '[]'::jsonb) END,
+          resources = CASE WHEN ${hasResources} THEN ${JSON.stringify(incomingResources)}::jsonb ELSE COALESCE(resources, '[]'::jsonb) END
         WHERE id = ${courseId};
       `;
-    } catch (colErr) {
-      // Fallback gracefully without breaking course save
-      console.warn('Postgres outcome/resource columns skipped:', colErr);
+    } catch {
+      try {
+        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS learning_outcomes JSONB DEFAULT '[]'::jsonb;`;
+        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS prerequisites JSONB DEFAULT '[]'::jsonb;`;
+        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS equipment_needed JSONB DEFAULT '[]'::jsonb;`;
+        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS resources JSONB DEFAULT '[]'::jsonb;`;
+        await sql`
+          UPDATE courses SET
+            learning_outcomes = CASE WHEN ${hasOutcomes} THEN ${JSON.stringify(incomingOutcomes)}::jsonb ELSE COALESCE(learning_outcomes, '[]'::jsonb) END,
+            prerequisites = CASE WHEN ${hasPrereqs} THEN ${JSON.stringify(incomingPrereqs)}::jsonb ELSE COALESCE(prerequisites, '[]'::jsonb) END,
+            equipment_needed = CASE WHEN ${hasEquipment} THEN ${JSON.stringify(incomingEquipment)}::jsonb ELSE COALESCE(equipment_needed, '[]'::jsonb) END,
+            resources = CASE WHEN ${hasResources} THEN ${JSON.stringify(incomingResources)}::jsonb ELSE COALESCE(resources, '[]'::jsonb) END
+          WHERE id = ${courseId};
+        `;
+      } catch (colErr) {
+        console.warn('Postgres outcome/resource columns skipped:', colErr);
+      }
     }
   }
 
