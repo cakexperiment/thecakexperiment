@@ -100,9 +100,14 @@ export const AdminCourseEdit: React.FC = () => {
     fetch('/api/categories')
       .then(res => (res.ok ? res.json() : null))
       .then(data => {
-        if (Array.isArray(data?.categories) && data.categories.length > 0) {
+        if (Array.isArray(data?.categories)) {
           setCategories(data.categories);
           storageService.setCategories(data.categories);
+          if (!id && data.categories.length > 0) {
+            setCategoryId((prev) =>
+              data.categories.some((c: Category) => c.id === prev) ? prev : data.categories[0].id
+            );
+          }
         }
       })
       .catch(() => {});

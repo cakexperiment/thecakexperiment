@@ -63088,8 +63088,39 @@ async function handleAdminSaveCourse(targetCourseId, req, res) {
   const thumbnail = data.thumbnail || data.image || "/images/hero-cake.png";
   const image = data.image || thumbnail;
   const previewMedia = data.previewMedia || data.preview_media || "";
-  const categoryId = data.categoryId || data.category_id || "cat-1";
-  const categoryName = data.categoryName || data.category_name || "Cake Baking";
+  let categoryId = data.categoryId || data.category_id || "cat-1";
+  let categoryName = (data.categoryName || data.category_name || "Cake Baking").trim() || "Cake Baking";
+  const existingCatById = await sql`SELECT id, name FROM categories WHERE id = ${categoryId} LIMIT 1;`;
+  if (existingCatById.length > 0) {
+    categoryName = existingCatById[0].name || categoryName;
+  } else {
+    const existingCatByName = await sql`
+      SELECT id, name FROM categories WHERE LOWER(name) = LOWER(${categoryName}) LIMIT 1;
+    `;
+    if (existingCatByName.length > 0) {
+      categoryId = existingCatByName[0].id;
+      categoryName = existingCatByName[0].name;
+    } else {
+      const baseCatSlug = categoryName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "") || "cake-baking";
+      const slugConflict = await sql`SELECT id FROM categories WHERE slug = ${baseCatSlug} LIMIT 1;`;
+      const finalCatSlug = slugConflict.length > 0 ? `${baseCatSlug}-${Date.now().toString().slice(-4)}` : baseCatSlug;
+      await sql`
+        INSERT INTO categories (id, name, slug, description, image, status, course_count, created_at, updated_at)
+        VALUES (
+          ${categoryId},
+          ${categoryName},
+          ${finalCatSlug},
+          ${`${categoryName} masterclasses and techniques.`},
+          '/images/hero-cake.png',
+          'active',
+          0,
+          NOW(),
+          NOW()
+        )
+        ON CONFLICT (id) DO NOTHING;
+      `;
+    }
+  }
   const instructorName = "Chef Anisha Arthur";
   const instructorBio = "Founder, Executive Pastry Chef & Creative Director at Cakexperiment.";
   const skillLevel = data.skillLevel || data.skill_level || "All Levels";
