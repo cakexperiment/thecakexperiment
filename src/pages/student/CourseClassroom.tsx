@@ -346,6 +346,9 @@ export const CourseClassroom: React.FC = () => {
               <video
                 key={`${activeLesson.id}-${activeLesson.videoReference || (activeLesson as any).video_reference || ''}-${(activeLesson as any).driveFileId || (activeLesson as any).drive_file_id || ''}`}
                 controls
+                controlsList="nodownload"
+                disablePictureInPicture
+                onContextMenu={(e) => e.preventDefault()}
                 autoPlay
                 poster={course.thumbnail || (course as any).image}
                 src={(() => {

@@ -874,6 +874,9 @@ export const Home: React.FC = () => {
             <div style={{ position: 'relative', paddingTop: '56.25%', backgroundColor: '#000' }}>
               <video
                 controls
+                controlsList="nodownload"
+                disablePictureInPicture
+                onContextMenu={(e) => e.preventDefault()}
                 autoPlay
                 src="https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/ForBiggerBlazes.mp4"
                 style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%', objectFit: 'cover' }}

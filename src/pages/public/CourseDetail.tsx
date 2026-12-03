@@ -1548,6 +1548,9 @@ export const CourseDetail: React.FC = () => {
               <video
                 key={previewVideoUrl}
                 controls
+                controlsList="nodownload"
+                disablePictureInPicture
+                onContextMenu={(e) => e.preventDefault()}
                 autoPlay
                 playsInline
                 preload="metadata"
