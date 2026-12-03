@@ -78,7 +78,7 @@ export const Checkout: React.FC = () => {
       await razorpayService.openCheckout({
         amount: course.price || 499,
         name: course.title,
-        description: `Lifetime Enrollment — ${course.title}`,
+        description: `3-Month Enrollment — ${course.title}`,
         orderType: 'COURSE',
         itemId: course.id,
         prefill: {
@@ -267,7 +267,7 @@ export const Checkout: React.FC = () => {
 
               <div style={{ marginTop: '1.5rem', paddingTop: '1.2rem', borderTop: '1px solid var(--border-subtle)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
                 <span style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Access Duration</span>
-                <span style={{ fontSize: '0.9rem', color: 'var(--color-plum)', fontWeight: 600 }}>Lifetime Digital Access</span>
+                <span style={{ fontSize: '0.9rem', color: 'var(--color-plum)', fontWeight: 600 }}>3 Months Digital Access</span>
               </div>
             </div>
 

@@ -58,7 +58,7 @@ export const MyCourses: React.FC = () => {
         <div>
           <h2 style={{ fontSize: '1.8rem', color: 'var(--color-plum)' }}>My Enrolled Masterclasses</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>
-            All your purchased lifetime courses and practice tracks
+            All your enrolled courses (3 months access) and practice tracks
           </p>
         </div>
         <Link to="/courses" className="btn btn-secondary btn-sm">

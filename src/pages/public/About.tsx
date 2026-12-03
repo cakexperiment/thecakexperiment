@@ -105,7 +105,7 @@ export const About: React.FC = () => {
               },
               {
                 title: 'Lifelong Community',
-                desc: 'Enjoy lifetime on-demand access to lesson videos, downloadable recipe sheets, and updates.'
+                desc: 'Enjoy 3 months of on-demand access to lesson videos, downloadable recipe sheets, and updates.'
               }
             ].map((val, idx) => (
               <div key={val.title} style={{ backgroundColor: 'var(--color-cream)', padding: '2rem', borderRadius: 'var(--radius-lg)', border: '1px solid var(--border-subtle)' }}>

@@ -392,7 +392,7 @@ export const CourseDetail: React.FC = () => {
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '1.5rem', paddingTop: '1.5rem', borderTop: '1px solid var(--border-subtle)' }}>
                 <div>
                   <div style={{ fontSize: '0.72rem', color: 'var(--text-light)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                    Lifetime Course Fee
+                    Course Fee (3 Months Access)
                   </div>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.6rem' }}>
                     <span style={{ fontSize: '2rem', fontWeight: 700, color: 'var(--color-plum)' }}>
@@ -557,7 +557,7 @@ export const CourseDetail: React.FC = () => {
               Learning Access
             </div>
             <div style={{ fontSize: '1.18rem', fontWeight: 700, color: 'var(--color-plum)' }}>
-              Lifetime Access
+              3 Months Access
             </div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '0.2rem' }}>
               Self-paced online masterclass
@@ -918,8 +918,8 @@ export const CourseDetail: React.FC = () => {
                 },
                 {
                   icon: <Clock size={20} color="var(--color-berry)" />,
-                  title: 'Full Lifetime Studio Access',
-                  desc: 'Learn on your own schedule with perpetual access across mobile, tablet, and desktop'
+                  title: '3 Months Studio Access',
+                  desc: 'Learn on your own schedule for 3 months across mobile, tablet, and desktop'
                 },
                 {
                   icon: <Award size={20} color="var(--color-berry)" />,
@@ -1613,7 +1613,7 @@ export const CourseDetail: React.FC = () => {
                     Enrollment Confirmed!
                   </h3>
                   <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', lineHeight: 1.6, marginBottom: '2rem' }}>
-                    You now have full lifetime access to <strong>{course.title}</strong>.
+                    You now have 3 months of full access to <strong>{course.title}</strong>.
                   </p>
                   <button
                     onClick={() => {

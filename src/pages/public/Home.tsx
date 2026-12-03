@@ -355,7 +355,7 @@ export const Home: React.FC = () => {
     { title: 'Beginner to Pro Curriculums', desc: 'Structured video masterclasses with actionable steps', icon: <GraduationCap size={20} /> },
     { title: 'Multi-Angle 4K Video', desc: 'Macro camera zooms on wrist angles & batter sheen', icon: <Play size={20} /> },
     { title: 'Downloadable Recipe Scales', desc: 'Exact gram formulas & pan conversion matrices', icon: <Download size={20} /> },
-    { title: 'Lifetime Access & Certificate', desc: 'Learn on your schedule with accredited studio diploma', icon: <Award size={20} /> }
+    { title: '3 Months Access & Certificate', desc: 'Learn on your schedule with accredited studio diploma', icon: <Award size={20} /> }
   ];
 
   // Why Learn With Cakexperiment (The Academy Advantage)
@@ -383,7 +383,7 @@ export const Home: React.FC = () => {
     },
     {
       number: '04',
-      title: 'Self-Paced Lifetime Studio Access',
+      title: 'Self-Paced 3-Month Studio Access',
       description:
         'Stream lessons 24/7 on desktop, tablet, or mobile. Pause, rewind, and re-watch complex techniques with zero expiration dates or rushed deadlines.',
       icon: <Clock size={26} />
@@ -521,8 +521,8 @@ export const Home: React.FC = () => {
       a: 'You receive immediate, instant access upon enrollment! Simply log into your Cakexperiment student portal on any desktop computer, tablet, or smartphone to stream HD video lessons and download all accompanying recipe guides.'
     },
     {
-      q: 'Do I get lifetime access to the courses?',
-      a: 'Yes! All Cakexperiment masterclasses include full lifetime access with zero expiration dates. You can revisit lessons, download updated recipe calculators, and re-watch techniques whenever you need a refresher.'
+      q: 'How long do I have access to the courses?',
+      a: 'All Cakexperiment masterclasses include 3 months of full on-demand access from enrollment activation. You can revisit lessons, download recipe calculators, and re-watch techniques at your own pace during this 3-month period.'
     },
     {
       q: 'Are the recipes and course materials downloadable?',
@@ -900,7 +900,7 @@ export const Home: React.FC = () => {
               </div>
               <h2 style={{ fontSize: 'clamp(2.2rem, 3.5vw, 3.2rem)' }}>Structured Online Courses for Every Skill Level</h2>
               <p style={{ color: 'var(--text-muted)', fontSize: '1.02rem', marginTop: '0.5rem', maxWidth: '640px' }}>
-                Explore comprehensive video masterclasses led by master pastry chefs. Each course includes step-by-step 4K video lessons, downloadable recipe workbooks, and lifetime studio access.
+                Explore comprehensive video masterclasses led by master pastry chefs. Each course includes step-by-step 4K video lessons, downloadable recipe workbooks, and 3 months of studio access.
               </p>
             </div>
 
@@ -1248,15 +1248,15 @@ export const Home: React.FC = () => {
                 </div>
               </div>
 
-              {/* Card 3: Self-Paced Lifetime Studio Access */}
+              {/* Card 3: Self-Paced 3-Month Studio Access */}
               <div className="experience-card-pill exp-float-3 reveal-on-scroll stagger-3">
                 <div className="experience-pill-icon">
                   <Clock size={24} strokeWidth={1.8} />
                 </div>
                 <div>
-                  <h4 className="experience-pill-title">Self-Paced Lifetime Studio Access</h4>
+                  <h4 className="experience-pill-title">Self-Paced 3-Month Studio Access</h4>
                   <p className="experience-pill-desc">
-                    Stream lessons 24/7, pause, rewind, and re-watch with no expiry or rushed deadlines.
+                    Stream lessons 24/7, pause, rewind, and re-watch for 3 months at your own pace.
                   </p>
                 </div>
               </div>

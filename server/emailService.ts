@@ -326,6 +326,7 @@ export function generateOrderCreatedEmail(
        ['Order Number', orderNumber],
        ['Course', courseTitle],
        ['Amount', formatInr(amount)],
+       ['Access Duration', '3 Months Access'],
        ['Payment Method', 'WhatsApp Concierge Coordination'],
        ['Status', 'Awaiting Payment Verification']
      ])}
@@ -351,8 +352,9 @@ export function generateCourseActivatedEmail(
   const text = [
     `Hello ${name},`,
     '',
-    `Great news! Your payment has been confirmed and you are now enrolled in "${courseTitle}".`,
+    `Great news! Your payment has been confirmed and you are now enrolled in "${courseTitle}" (3 months access from activation).`,
     orderNumber ? `Order Number: ${orderNumber}` : '',
+    'Access Duration: 3 Months Access',
     '',
     `Start learning anytime in your classroom: ${baseUrl}/learn`,
     '',
@@ -370,9 +372,9 @@ export function generateCourseActivatedEmail(
      ${renderSummaryBox([
        ...(orderNumber ? [['Order Number', orderNumber] as [string, string]] : []),
        ['Course', courseTitle],
-       ['Enrollment Status', 'Active (Lifetime Access)']
+       ['Enrollment Status', 'Active (3 Months Access)']
      ])}
-     <p>Your video lessons and recipe materials are ready in your student classroom.</p>
+     <p>Your video lessons and recipe materials are ready in your student classroom for 3 months from enrollment.</p>
      ${renderActionButton('Go to My Classroom', `${baseUrl}/learn`)}
      <p style="margin-bottom:0;">Happy baking,<br/>Chef Anisha &amp; Cakexperiment Academy</p>`
   );
