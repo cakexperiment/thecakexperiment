@@ -999,8 +999,9 @@ a {
     background-image: url('/images/cake-hero.png');
     background-position: center bottom;
     background-size: contain;
-    top: 72px;
-    height: calc(100% - 72px);
+    top: auto;
+    bottom: 0;
+    height: 310px;
   }
 }
 
@@ -2473,10 +2474,11 @@ a {
 .experience-stage {
   position: relative;
   display: grid;
-  grid-template-columns: 1fr 340px 1fr;
-  align-items: center;
-  gap: 2.2rem;
-  max-width: 1240px;
+  grid-template-columns: repeat(2, minmax(0, 480px));
+  justify-content: center;
+  align-items: stretch;
+  gap: 2rem;
+  max-width: 1080px;
   margin: 0 auto;
   z-index: 2;
 }
@@ -2486,8 +2488,6 @@ a {
   flex-direction: column;
   gap: 1.75rem;
   z-index: 3;
-  max-width: 440px;
-  margin-left: auto;
   width: 100%;
 }
 

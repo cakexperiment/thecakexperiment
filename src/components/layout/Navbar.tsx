@@ -523,12 +523,12 @@ export const Navbar: React.FC = () => {
       <style>{`
         /* Brand Logo Sizing */
         .navbar-brand-logo {
-          height: 48px;
+          height: 58px;
           width: auto;
-          max-width: 185px;
+          max-width: 195px;
           object-fit: contain;
           display: block;
-          filter: drop-shadow(0 2px 6px rgba(87, 51, 58, 0.08));
+          mix-blend-mode: multiply;
           transition: transform 0.25s ease;
         }
         .navbar-brand-logo:hover {

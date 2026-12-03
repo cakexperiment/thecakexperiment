@@ -816,10 +816,15 @@ export const Home: React.FC = () => {
           @media (max-width: 900px) {
             .hero-section {
               background-image: none !important;
+              min-height: 100svh !important;
+              align-items: flex-start !important;
+              padding-top: 5.5rem !important;
+              padding-bottom: 19rem !important;
             }
             .hero-parallax-bg {
-              top: 72px !important;
-              height: calc(100% - 72px) !important;
+              top: auto !important;
+              bottom: 0 !important;
+              height: 310px !important;
               background-image: url('/images/cake-hero.png') !important;
               background-size: contain !important;
               background-position: center bottom !important;
@@ -828,7 +833,7 @@ export const Home: React.FC = () => {
               display: none !important;
             }
             .hero-fade-overlay {
-              background: linear-gradient(to bottom, rgba(255, 248, 245, 0.92) 0%, rgba(255, 248, 245, 0.72) 48%, rgba(255, 248, 245, 0.25) 100%) !important;
+              background: linear-gradient(to bottom, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.88) 46%, rgba(255, 255, 255, 0.15) 70%, transparent 100%) !important;
             }
           }
         `}</style>
@@ -1277,18 +1282,6 @@ export const Home: React.FC = () => {
                     Stream lessons 24/7, pause, rewind, and re-watch for 3 months at your own pace.
                   </p>
                 </div>
-              </div>
-            </div>
-
-            {/* Center Monument: Chef Anisha showcasing Accredited Studio Certification on Mobile */}
-            <div className="experience-center-monument reveal-on-scroll">
-              <div className="chef-phone-monument-wrap">
-                {/* Standout Composite Chef Mockup with Certificate Screen */}
-                <img
-                  src="/images/chef-certified-phone.png"
-                  alt="Chef Anisha showcasing Accredited Studio Certification"
-                  className="chef-phone-mockup-img"
-                />
               </div>
             </div>
 
