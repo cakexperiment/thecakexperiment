@@ -34,7 +34,9 @@ export const Shop: React.FC = () => {
       setDebouncedSearch(search);
       setPage(1);
     }, 280);
-    return () => clearTimeout(t);
+    const hasActiveFilters = Boolean(category !== 'all' || search || minPrice || maxPrice || inStockOnly);
+
+  return () => clearTimeout(t);
   }, [search]);
 
   useEffect(() => {
@@ -76,7 +78,9 @@ export const Shop: React.FC = () => {
         if (active) setLoading(false);
       });
 
-    return () => {
+    const hasActiveFilters = Boolean(category !== 'all' || search || minPrice || maxPrice || inStockOnly);
+
+  return () => {
       active = false;
     };
   }, [category, debouncedSearch, minPrice, maxPrice, inStockOnly, sort, page]);
@@ -90,6 +94,8 @@ export const Shop: React.FC = () => {
     setSort('featured');
     setPage(1);
   };
+
+  const hasActiveFilters = Boolean(category !== 'all' || search || minPrice || maxPrice || inStockOnly);
 
   return (
     <div style={{ minHeight: '85vh', backgroundColor: 'var(--color-cream)', padding: '3.5rem 0 5rem 0' }}>
@@ -129,7 +135,9 @@ export const Shop: React.FC = () => {
           </button>
           {categories.map(cat => {
             const active = category === cat.id || category === cat.slug;
-            return (
+            const hasActiveFilters = Boolean(category !== 'all' || search || minPrice || maxPrice || inStockOnly);
+
+  return (
               <button
                 key={cat.id}
                 type="button"
@@ -240,7 +248,7 @@ export const Shop: React.FC = () => {
         {/* Count Summary */}
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
           <span>Showing {products.length} of {total} physical products</span>
-          {(category !== 'all' || search || minPrice || maxPrice || inStockOnly) && (
+          {hasActiveFilters && (
             <button
               type="button"
               onClick={handleResetFilters}
@@ -259,13 +267,19 @@ export const Shop: React.FC = () => {
         ) : products.length === 0 ? (
           <div style={{ backgroundColor: '#FFFFFF', borderRadius: '20px', padding: '4rem 2rem', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
             <ShoppingBag size={42} color="var(--color-rose)" style={{ marginBottom: '1rem' }} />
-            <h3 style={{ color: 'var(--color-plum)', marginBottom: '0.5rem' }}>No Matching Products Found</h3>
-            <p style={{ color: 'var(--text-muted)', marginBottom: '1.25rem' }}>
-              Try adjusting your search query, price range, or category selection.
+            <h3 style={{ color: 'var(--color-plum)', marginBottom: '0.5rem' }}>
+              {hasActiveFilters ? 'No Matching Products Found' : 'Studio Products Coming Soon'}
+            </h3>
+            <p style={{ color: 'var(--text-muted)', marginBottom: hasActiveFilters ? '1.25rem' : 0, maxWidth: '460px', marginLeft: 'auto', marginRight: 'auto' }}>
+              {hasActiveFilters
+                ? 'Try adjusting your search query, price range, or category selection.'
+                : 'We are curating our next collection of artisan baking tools, edible accents, and gift hampers. Check back soon!'}
             </p>
-            <button type="button" onClick={handleResetFilters} className="btn btn-primary btn-sm">
-              Reset Filters
-            </button>
+            {hasActiveFilters && (
+              <button type="button" onClick={handleResetFilters} className="btn btn-primary btn-sm">
+                Reset Filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="products-grid">

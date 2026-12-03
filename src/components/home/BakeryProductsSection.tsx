@@ -115,7 +115,18 @@ export const BakeryProductsSection: React.FC = () => {
           </div>
         ) : filteredProducts.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '3rem', color: 'var(--text-muted)' }}>
-            No active products found in this category yet.
+            {products.length === 0 ? (
+              <>
+                <h3 style={{ color: 'var(--color-plum)', marginBottom: '0.4rem', fontSize: '1.3rem' }}>
+                  Studio Products Coming Soon
+                </h3>
+                <p style={{ margin: 0, fontSize: '0.92rem' }}>
+                  We are curating our next collection of artisan baking tools and studio essentials. Check back soon!
+                </p>
+              </>
+            ) : (
+              'No active products found in this category yet.'
+            )}
           </div>
         ) : (
           <div className="bakery-products-grid">

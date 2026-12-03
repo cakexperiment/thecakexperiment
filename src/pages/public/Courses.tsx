@@ -976,14 +976,18 @@ export const Courses: React.FC = () => {
                     marginBottom: '0.5rem'
                   }}
                 >
-                  No Courses Found
+                  {allCourses.length === 0 ? 'Masterclasses Coming Soon' : 'No Courses Found'}
                 </h3>
-                <p style={{ color: 'var(--text-muted)', maxWidth: '420px', margin: '0 auto 1.5rem auto', fontSize: '0.92rem' }}>
-                  We couldn't find any courses matching your selected curriculum track or filter criteria.
+                <p style={{ color: 'var(--text-muted)', maxWidth: '420px', margin: allCourses.length === 0 ? '0 auto' : '0 auto 1.5rem auto', fontSize: '0.92rem' }}>
+                  {allCourses.length === 0
+                    ? 'Chef Anisha Arthur is preparing new hands-on pastry masterclasses. Check back soon!'
+                    : "We couldn't find any courses matching your selected curriculum track or filter criteria."}
                 </p>
-                <button onClick={resetFilters} className="btn btn-primary">
-                  Clear All Filters
-                </button>
+                {allCourses.length > 0 && (
+                  <button onClick={resetFilters} className="btn btn-primary">
+                    Clear All Filters
+                  </button>
+                )}
               </div>
             ) : (
               <>
