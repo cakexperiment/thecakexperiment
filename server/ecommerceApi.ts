@@ -272,6 +272,14 @@ export async function handleCommerceRoute(
     return true;
   }
 
+  if (pathname === '/api/admin/upload-document' && req.method === 'POST') {
+    const session = await getAuthenticatedUser(req);
+    if (!session) return sendJson(res, 401, { error: 'Authentication required.' }), true;
+    if (session.role !== 'ADMIN') return sendJson(res, 403, { error: 'Admin access required.' }), true;
+    await handleAdminUploadDocument(req, res, readJsonBody, getS3);
+    return true;
+  }
+
   // -------------------------------------------------------------
   // PUBLIC STOREFRONT PRODUCT ENDPOINTS
   // -------------------------------------------------------------
@@ -625,6 +633,44 @@ async function handleGetMediaProxy(key: string, res: ServerResponse, getS3: () =
   }
 }
 
+async function uploadBufferToStorage(
+  buffer: Buffer,
+  key: string,
+  contentType: string,
+  getS3: () => any
+): Promise<string> {
+  const bucket = 'assets';
+  let uploadedToS3 = false;
+  try {
+    const s3 = getS3();
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    await s3.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: buffer,
+        ContentType: contentType
+      }),
+      { abortSignal: controller.signal }
+    );
+    clearTimeout(timer);
+    uploadedToS3 = true;
+  } catch (s3Err: any) {
+    console.warn('S3 upload unavailable, storing asset in Neon PostgreSQL fallback:', s3Err?.message || s3Err);
+  }
+
+  const proxyUrl = `/api/media/${encodeURIComponent(key)}`;
+  await ensureMediaDataColumn();
+  const sql = getDb();
+  const fallbackBase64 = uploadedToS3 ? null : buffer.toString('base64');
+  await sql`
+    INSERT INTO media_assets (key, bucket, content_type, size_bytes, url, data_base64)
+    VALUES (${key}, ${bucket}, ${contentType}, ${buffer.length}, ${proxyUrl}, ${fallbackBase64});
+  `;
+  return proxyUrl;
+}
+
 async function handleAdminUploadImage(
   req: IncomingMessage,
   res: ServerResponse,
@@ -652,38 +698,77 @@ async function handleAdminUploadImage(
 
   const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 60);
   const key = `products/${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeName}`;
-  const bucket = 'assets';
-
-  let uploadedToS3 = false;
-  try {
-    const s3 = getS3();
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 3500);
-    await s3.send(
-      new PutObjectCommand({
-        Bucket: bucket,
-        Key: key,
-        Body: buffer,
-        ContentType: contentType
-      }),
-      { abortSignal: controller.signal }
-    );
-    clearTimeout(timer);
-    uploadedToS3 = true;
-  } catch (s3Err: any) {
-    console.warn('S3 upload unavailable, storing compressed asset in Neon PostgreSQL fallback:', s3Err?.message || s3Err);
-  }
-
-  const proxyUrl = `/api/media/${encodeURIComponent(key)}`;
-  await ensureMediaDataColumn();
-  const sql = getDb();
-  const fallbackBase64 = uploadedToS3 ? null : buffer.toString('base64');
-  await sql`
-    INSERT INTO media_assets (key, bucket, content_type, size_bytes, url, data_base64)
-    VALUES (${key}, ${bucket}, ${contentType}, ${buffer.length}, ${proxyUrl}, ${fallbackBase64});
-  `;
+  const proxyUrl = await uploadBufferToStorage(buffer, key, contentType, getS3);
 
   sendJson(res, 200, { success: true, key, size: buffer.length, url: proxyUrl });
+}
+
+function formatBytesSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+async function handleAdminUploadDocument(
+  req: IncomingMessage,
+  res: ServerResponse,
+  readJsonBody: (r: IncomingMessage) => Promise<any>,
+  getS3: () => any
+) {
+  const body = await readJsonBody(req);
+  const { dataUrl, filename = 'course-asset.pdf', contentType = 'application/pdf' } = body;
+
+  const allowedTypes = new Set([
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'application/vnd.ms-excel',
+    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    'text/plain',
+    'text/csv',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'application/zip',
+    'application/x-zip-compressed',
+    'application/octet-stream'
+  ]);
+  if (!allowedTypes.has(contentType)) {
+    return sendJson(res, 400, {
+      error: 'Unsupported document format. Allowed: PDF, DOC/DOCX, XLS/XLSX, TXT, CSV, PNG/JPG/WEBP, ZIP.'
+    });
+  }
+
+  if (!dataUrl || typeof dataUrl !== 'string') {
+    return sendJson(res, 400, { error: 'Document data is required.' });
+  }
+
+  const base64Part = dataUrl.includes(',') ? dataUrl.split(',')[1] : dataUrl;
+  const buffer = Buffer.from(base64Part, 'base64');
+
+  if (buffer.length === 0 || buffer.length > 15 * 1024 * 1024) {
+    return sendJson(res, 400, { error: 'Document must be non-empty and under 15 MB.' });
+  }
+
+  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, '-').slice(0, 80);
+  const key = `course-assets/${Date.now()}-${crypto.randomBytes(4).toString('hex')}-${safeName}`;
+  const proxyUrl = await uploadBufferToStorage(buffer, key, contentType, getS3);
+
+  const lower = safeName.toLowerCase();
+  const inferredType: 'pdf' | 'doc' | 'recipe' | 'template' =
+    lower.endsWith('.pdf') ? 'pdf' :
+    lower.endsWith('.xls') || lower.endsWith('.xlsx') || lower.endsWith('.csv') ? 'template' :
+    lower.includes('recipe') ? 'recipe' : 'doc';
+
+  sendJson(res, 200, {
+    success: true,
+    key,
+    filename: safeName,
+    size: buffer.length,
+    sizeFormatted: formatBytesSize(buffer.length),
+    type: inferredType,
+    url: proxyUrl
+  });
 }
 
 async function handlePublicCategories(res: ServerResponse) {

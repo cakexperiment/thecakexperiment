@@ -472,7 +472,7 @@ export const CourseClassroom: React.FC = () => {
                     paddingBottom: '0.4rem'
                   }}
                 >
-                  Downloadable Recipes & Assets ({activeLesson.resources?.length || 1})
+                  Downloadable Recipes & Assets ({(course.resources && course.resources.length > 0 ? course.resources : activeLesson.resources || []).length})
                   {activeTab === 'resources' && <span style={{ position: 'absolute', bottom: '-0.8rem', left: 0, right: 0, height: '2px', backgroundColor: 'var(--color-berry)' }} />}
                 </button>
 
@@ -600,49 +600,76 @@ export const CourseClassroom: React.FC = () => {
                 </div>
               )}
 
-              {activeTab === 'resources' && (
-                <div>
-                  <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1rem' }}>
-                    Download the printable recipe cards and ratio worksheets to keep by your mixer:
-                  </p>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    {(activeLesson.resources || [
-                      { id: 'def-res-1', title: 'Master Recipe Card & Ratio Worksheet (PDF)', type: 'pdf', size: '1.4 MB', url: '#' },
-                      { id: 'def-res-2', title: 'Troubleshooting & Temperature Guide', type: 'recipe', size: '820 KB', url: '#' }
-                    ]).map((res) => (
+              {activeTab === 'resources' && (() => {
+                const syncedResources =
+                  Array.isArray(course.resources) && course.resources.length > 0
+                    ? course.resources
+                    : Array.isArray(activeLesson.resources) && activeLesson.resources.length > 0
+                    ? activeLesson.resources
+                    : [];
+
+                return (
+                  <div>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginBottom: '1rem' }}>
+                      Download the printable recipe cards and ratio worksheets to keep by your mixer:
+                    </p>
+                    {syncedResources.length === 0 ? (
                       <div
-                        key={res.id}
                         style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          padding: '0.8rem 1.2rem',
+                          padding: '1.5rem',
                           borderRadius: 'var(--radius-md)',
-                          border: '1px solid var(--border-subtle)',
-                          backgroundColor: 'var(--color-cream)'
+                          border: '1px dashed var(--border-subtle)',
+                          backgroundColor: 'var(--color-cream)',
+                          textAlign: 'center',
+                          color: 'var(--text-muted)',
+                          fontSize: '0.9rem'
                         }}
                       >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                          <FileText size={18} color="var(--color-berry)" />
-                          <div>
-                            <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-plum)' }}>{res.title}</div>
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>{res.size} • Verified Studio Sheet</div>
-                          </div>
-                        </div>
-                        <a
-                          href={res.url}
-                          download
-                          onClick={(e) => { e.preventDefault(); alert(`Simulated downloading: ${res.title}`); }}
-                          className="btn btn-secondary btn-sm"
-                          style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem' }}
-                        >
-                          <Download size={14} /> Download
-                        </a>
+                        No downloadable recipe cards or assets have been attached to this masterclass yet.
                       </div>
-                    ))}
+                    ) : (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                        {syncedResources.map((res) => (
+                          <div
+                            key={res.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              flexWrap: 'wrap',
+                              gap: '0.75rem',
+                              padding: '0.8rem 1.2rem',
+                              borderRadius: 'var(--radius-md)',
+                              border: '1px solid var(--border-subtle)',
+                              backgroundColor: 'var(--color-cream)'
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                              <FileText size={18} color="var(--color-berry)" />
+                              <div>
+                                <div style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--color-plum)' }}>{res.title}</div>
+                                <div style={{ fontSize: '0.75rem', color: 'var(--text-light)' }}>
+                                  {(res.type || 'pdf').toUpperCase()} • {res.size || 'Document'} • Verified Studio Sheet
+                                </div>
+                              </div>
+                            </div>
+                            <a
+                              href={res.url}
+                              download={res.title}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-secondary btn-sm"
+                              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.78rem' }}
+                            >
+                              <Download size={14} /> Download
+                            </a>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
+                );
+              })()}
 
               {activeTab === 'instructor' && (
                 <div style={{ display: 'flex', gap: '1.2rem', alignItems: 'flex-start' }}>

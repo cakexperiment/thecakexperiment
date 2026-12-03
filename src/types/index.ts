@@ -108,6 +108,7 @@ export interface Course {
   createdAt: string;
   updatedAt: string;
   modules?: Module[];
+  resources?: ResourceAttachment[];
 }
 
 export interface Enrollment {

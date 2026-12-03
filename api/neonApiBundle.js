@@ -58205,6 +58205,13 @@ async function handleCommerceRoute(pathname, parsedUrl, req, res, deps) {
     await handleAdminUploadImage(req, res, readJsonBody2, getS32);
     return true;
   }
+  if (pathname === "/api/admin/upload-document" && req.method === "POST") {
+    const session = await getAuthenticatedUser2(req);
+    if (!session) return sendJson(res, 401, { error: "Authentication required." }), true;
+    if (session.role !== "ADMIN") return sendJson(res, 403, { error: "Admin access required." }), true;
+    await handleAdminUploadDocument(req, res, readJsonBody2, getS32);
+    return true;
+  }
   if (pathname === "/api/store-config" && req.method === "GET") {
     const config = await getStoreConfigFromDb();
     sendJson(res, 200, { config });
@@ -58499,23 +58506,7 @@ async function handleGetMediaProxy(key, res, getS32) {
     res.end(JSON.stringify({ error: "Media asset not found" }));
   }
 }
-async function handleAdminUploadImage(req, res, readJsonBody2, getS32) {
-  const body = await readJsonBody2(req);
-  const { dataUrl, filename = "product-image.webp", contentType = "image/webp" } = body;
-  const allowedTypes = /* @__PURE__ */ new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
-  if (!allowedTypes.has(contentType)) {
-    return sendJson(res, 400, { error: "Unsupported image format. Only JPEG, PNG, WEBP, and AVIF are allowed." });
-  }
-  if (!dataUrl || typeof dataUrl !== "string") {
-    return sendJson(res, 400, { error: "Image data is required." });
-  }
-  const base64Part = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
-  const buffer = Buffer.from(base64Part, "base64");
-  if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
-    return sendJson(res, 400, { error: "Image must be non-empty and under 5 MB after optimization." });
-  }
-  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 60);
-  const key = `products/${Date.now()}-${crypto10.randomBytes(4).toString("hex")}-${safeName}`;
+async function uploadBufferToStorage(buffer, key, contentType, getS32) {
   const bucket = "assets";
   let uploadedToS3 = false;
   try {
@@ -58534,7 +58525,7 @@ async function handleAdminUploadImage(req, res, readJsonBody2, getS32) {
     clearTimeout(timer);
     uploadedToS3 = true;
   } catch (s3Err) {
-    console.warn("S3 upload unavailable, storing compressed asset in Neon PostgreSQL fallback:", s3Err?.message || s3Err);
+    console.warn("S3 upload unavailable, storing asset in Neon PostgreSQL fallback:", s3Err?.message || s3Err);
   }
   const proxyUrl = `/api/media/${encodeURIComponent(key)}`;
   await ensureMediaDataColumn();
@@ -58544,7 +58535,78 @@ async function handleAdminUploadImage(req, res, readJsonBody2, getS32) {
     INSERT INTO media_assets (key, bucket, content_type, size_bytes, url, data_base64)
     VALUES (${key}, ${bucket}, ${contentType}, ${buffer.length}, ${proxyUrl}, ${fallbackBase64});
   `;
+  return proxyUrl;
+}
+async function handleAdminUploadImage(req, res, readJsonBody2, getS32) {
+  const body = await readJsonBody2(req);
+  const { dataUrl, filename = "product-image.webp", contentType = "image/webp" } = body;
+  const allowedTypes = /* @__PURE__ */ new Set(["image/jpeg", "image/png", "image/webp", "image/avif"]);
+  if (!allowedTypes.has(contentType)) {
+    return sendJson(res, 400, { error: "Unsupported image format. Only JPEG, PNG, WEBP, and AVIF are allowed." });
+  }
+  if (!dataUrl || typeof dataUrl !== "string") {
+    return sendJson(res, 400, { error: "Image data is required." });
+  }
+  const base64Part = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+  const buffer = Buffer.from(base64Part, "base64");
+  if (buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
+    return sendJson(res, 400, { error: "Image must be non-empty and under 5 MB after optimization." });
+  }
+  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 60);
+  const key = `products/${Date.now()}-${crypto10.randomBytes(4).toString("hex")}-${safeName}`;
+  const proxyUrl = await uploadBufferToStorage(buffer, key, contentType, getS32);
   sendJson(res, 200, { success: true, key, size: buffer.length, url: proxyUrl });
+}
+function formatBytesSize(bytes) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+async function handleAdminUploadDocument(req, res, readJsonBody2, getS32) {
+  const body = await readJsonBody2(req);
+  const { dataUrl, filename = "course-asset.pdf", contentType = "application/pdf" } = body;
+  const allowedTypes = /* @__PURE__ */ new Set([
+    "application/pdf",
+    "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "text/plain",
+    "text/csv",
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "application/zip",
+    "application/x-zip-compressed",
+    "application/octet-stream"
+  ]);
+  if (!allowedTypes.has(contentType)) {
+    return sendJson(res, 400, {
+      error: "Unsupported document format. Allowed: PDF, DOC/DOCX, XLS/XLSX, TXT, CSV, PNG/JPG/WEBP, ZIP."
+    });
+  }
+  if (!dataUrl || typeof dataUrl !== "string") {
+    return sendJson(res, 400, { error: "Document data is required." });
+  }
+  const base64Part = dataUrl.includes(",") ? dataUrl.split(",")[1] : dataUrl;
+  const buffer = Buffer.from(base64Part, "base64");
+  if (buffer.length === 0 || buffer.length > 15 * 1024 * 1024) {
+    return sendJson(res, 400, { error: "Document must be non-empty and under 15 MB." });
+  }
+  const safeName = filename.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 80);
+  const key = `course-assets/${Date.now()}-${crypto10.randomBytes(4).toString("hex")}-${safeName}`;
+  const proxyUrl = await uploadBufferToStorage(buffer, key, contentType, getS32);
+  const lower = safeName.toLowerCase();
+  const inferredType = lower.endsWith(".pdf") ? "pdf" : lower.endsWith(".xls") || lower.endsWith(".xlsx") || lower.endsWith(".csv") ? "template" : lower.includes("recipe") ? "recipe" : "doc";
+  sendJson(res, 200, {
+    success: true,
+    key,
+    filename: safeName,
+    size: buffer.length,
+    sizeFormatted: formatBytesSize(buffer.length),
+    type: inferredType,
+    url: proxyUrl
+  });
 }
 async function handlePublicCategories(res) {
   const cached = getCached("product-categories");
@@ -62382,6 +62444,7 @@ async function handleCourseClassroom(courseId, req, res) {
         shortDescription: course.short_description || course.description,
         learningOutcomes: course.learning_outcomes || defaultOutcomes,
         learning_outcomes: course.learning_outcomes || defaultOutcomes,
+        resources: Array.isArray(course.resources) ? course.resources : [],
         modules: modulesWithLessons
       },
       progress: progressRows
@@ -62486,6 +62549,7 @@ async function handleListCourses(res) {
       modules_count: modCount,
       lessonCount: lesCount,
       lessonsCount: lesCount,
+      resources: Array.isArray(c5.resources) ? c5.resources : [],
       lessons_count: lesCount,
       categoryId: c5.category_id,
       categoryName: c5.category_name,
@@ -62559,6 +62623,7 @@ async function handleGetCourseDetail(idOrSlug, res) {
         modulesCount: modCount,
         modules_count: modCount,
         lessonCount: lesCount,
+        resources: Array.isArray(course.resources) ? course.resources : [],
         lessonsCount: lesCount,
         lessons_count: lesCount,
         categoryId: course.category_id,
@@ -62958,6 +63023,7 @@ async function handleAdminListCourses(req, res) {
       modules_count: modCount,
       lessonCount: lesCount,
       lessonsCount: lesCount,
+      resources: Array.isArray(c5.resources) ? c5.resources : [],
       lessons_count: lesCount,
       categoryId: c5.category_id,
       categoryName: c5.category_name,
@@ -63038,6 +63104,7 @@ async function handleAdminSaveCourse(targetCourseId, req, res) {
   const incomingOutcomes = Array.isArray(data.learningOutcomes) ? data.learningOutcomes : Array.isArray(data.learning_outcomes) ? data.learning_outcomes : [];
   const incomingPrereqs = Array.isArray(data.prerequisites) ? data.prerequisites : [];
   const incomingEquipment = Array.isArray(data.equipmentNeeded) ? data.equipmentNeeded : Array.isArray(data.equipment_needed) ? data.equipment_needed : [];
+  const incomingResources = Array.isArray(data.resources) ? data.resources : [];
   await sql`
     INSERT INTO courses (
       id, title, slug, tag, short_description, description,
@@ -63075,30 +63142,31 @@ async function handleAdminSaveCourse(targetCourseId, req, res) {
       lessons_count = EXCLUDED.lessons_count,
       updated_at = NOW();
   `;
-  if (incomingOutcomes.length > 0 || incomingPrereqs.length > 0 || incomingEquipment.length > 0) {
+  try {
+    await sql`
+      UPDATE courses SET
+        learning_outcomes = ${JSON.stringify(incomingOutcomes)}::jsonb,
+        prerequisites = ${JSON.stringify(incomingPrereqs)}::jsonb,
+        equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb,
+        resources = ${JSON.stringify(incomingResources)}::jsonb
+      WHERE id = ${courseId};
+    `;
+  } catch {
     try {
+      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS learning_outcomes JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS prerequisites JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS equipment_needed JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS resources JSONB DEFAULT '[]'::jsonb;`;
       await sql`
         UPDATE courses SET
           learning_outcomes = ${JSON.stringify(incomingOutcomes)}::jsonb,
           prerequisites = ${JSON.stringify(incomingPrereqs)}::jsonb,
-          equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb
+          equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb,
+          resources = ${JSON.stringify(incomingResources)}::jsonb
         WHERE id = ${courseId};
       `;
-    } catch {
-      try {
-        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS learning_outcomes JSONB DEFAULT '[]'::jsonb;`;
-        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS prerequisites JSONB DEFAULT '[]'::jsonb;`;
-        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS equipment_needed JSONB DEFAULT '[]'::jsonb;`;
-        await sql`
-          UPDATE courses SET
-            learning_outcomes = ${JSON.stringify(incomingOutcomes)}::jsonb,
-            prerequisites = ${JSON.stringify(incomingPrereqs)}::jsonb,
-            equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb
-          WHERE id = ${courseId};
-        `;
-      } catch (colErr) {
-        console.warn("Postgres outcome columns skipped:", colErr);
-      }
+    } catch (colErr) {
+      console.warn("Postgres outcome/resource columns skipped:", colErr);
     }
   }
   const existingLessonDriveMap = /* @__PURE__ */ new Map();

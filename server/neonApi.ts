@@ -1620,6 +1620,7 @@ async function handleCourseClassroom(courseId: string, req: IncomingMessage, res
         shortDescription: course.short_description || course.description,
         learningOutcomes: course.learning_outcomes || defaultOutcomes,
         learning_outcomes: course.learning_outcomes || defaultOutcomes,
+        resources: Array.isArray(course.resources) ? course.resources : [],
         modules: modulesWithLessons
       },
       progress: progressRows
@@ -1746,6 +1747,7 @@ async function handleListCourses(res: ServerResponse) {
       modules_count: modCount,
       lessonCount: lesCount,
       lessonsCount: lesCount,
+      resources: Array.isArray(c.resources) ? c.resources : [],
       lessons_count: lesCount,
       categoryId: c.category_id,
       categoryName: c.category_name,
@@ -1828,6 +1830,7 @@ async function handleGetCourseDetail(idOrSlug: string, res: ServerResponse) {
         modulesCount: modCount,
         modules_count: modCount,
         lessonCount: lesCount,
+        resources: Array.isArray(course.resources) ? course.resources : [],
         lessonsCount: lesCount,
         lessons_count: lesCount,
         categoryId: course.category_id,
@@ -2288,6 +2291,7 @@ async function handleAdminListCourses(req: IncomingMessage, res: ServerResponse)
       modules_count: modCount,
       lessonCount: lesCount,
       lessonsCount: lesCount,
+      resources: Array.isArray(c.resources) ? c.resources : [],
       lessons_count: lesCount,
       categoryId: c.category_id,
       categoryName: c.category_name,
@@ -2380,6 +2384,7 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
   const incomingOutcomes = Array.isArray(data.learningOutcomes) ? data.learningOutcomes : (Array.isArray(data.learning_outcomes) ? data.learning_outcomes : []);
   const incomingPrereqs = Array.isArray(data.prerequisites) ? data.prerequisites : [];
   const incomingEquipment = Array.isArray(data.equipmentNeeded) ? data.equipmentNeeded : (Array.isArray(data.equipment_needed) ? data.equipment_needed : []);
+  const incomingResources = Array.isArray(data.resources) ? data.resources : [];
 
   // Upsert course in Neon PostgreSQL
   await sql`
@@ -2420,32 +2425,33 @@ async function handleAdminSaveCourse(targetCourseId: string | null, req: Incomin
       updated_at = NOW();
   `;
 
-  // Upsert dynamic learning outcomes and requirements if column exists or can be added
-  if (incomingOutcomes.length > 0 || incomingPrereqs.length > 0 || incomingEquipment.length > 0) {
+  // Upsert dynamic learning outcomes, requirements, and course downloadable resources
+  try {
+    await sql`
+      UPDATE courses SET
+        learning_outcomes = ${JSON.stringify(incomingOutcomes)}::jsonb,
+        prerequisites = ${JSON.stringify(incomingPrereqs)}::jsonb,
+        equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb,
+        resources = ${JSON.stringify(incomingResources)}::jsonb
+      WHERE id = ${courseId};
+    `;
+  } catch {
     try {
+      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS learning_outcomes JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS prerequisites JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS equipment_needed JSONB DEFAULT '[]'::jsonb;`;
+      await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS resources JSONB DEFAULT '[]'::jsonb;`;
       await sql`
         UPDATE courses SET
           learning_outcomes = ${JSON.stringify(incomingOutcomes)}::jsonb,
           prerequisites = ${JSON.stringify(incomingPrereqs)}::jsonb,
-          equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb
+          equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb,
+          resources = ${JSON.stringify(incomingResources)}::jsonb
         WHERE id = ${courseId};
       `;
-    } catch {
-      try {
-        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS learning_outcomes JSONB DEFAULT '[]'::jsonb;`;
-        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS prerequisites JSONB DEFAULT '[]'::jsonb;`;
-        await sql`ALTER TABLE courses ADD COLUMN IF NOT EXISTS equipment_needed JSONB DEFAULT '[]'::jsonb;`;
-        await sql`
-          UPDATE courses SET
-            learning_outcomes = ${JSON.stringify(incomingOutcomes)}::jsonb,
-            prerequisites = ${JSON.stringify(incomingPrereqs)}::jsonb,
-            equipment_needed = ${JSON.stringify(incomingEquipment)}::jsonb
-          WHERE id = ${courseId};
-        `;
-      } catch (colErr) {
-        // Fallback gracefully without breaking course save
-        console.warn('Postgres outcome columns skipped:', colErr);
-      }
+    } catch (colErr) {
+      // Fallback gracefully without breaking course save
+      console.warn('Postgres outcome/resource columns skipped:', colErr);
     }
   }
 

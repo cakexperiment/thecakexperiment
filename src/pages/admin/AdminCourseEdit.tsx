@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { storageService } from '../../services/storage';
-import { Course, Module, Lesson, SkillLevel, Category } from '../../types';
+import { Course, Module, Lesson, SkillLevel, Category, ResourceAttachment } from '../../types';
 import { ConfirmActionModal } from '../../components/admin/ConfirmActionModal';
 import { LessonVideoUploadButton } from '../../components/admin/LessonVideoUploadButton';
 import { computeTotalCourseDuration, parseDurationToSeconds } from '../../utils/videoDuration';
@@ -22,10 +22,13 @@ import {
   ArrowRight,
   Info,
   FolderTree,
-  CheckCircle2
+  CheckCircle2,
+  Paperclip,
+  Upload,
+  ExternalLink
 } from 'lucide-react';
 
-type EditTab = 'category' | 'overview' | 'about_outcomes' | 'curriculum';
+type EditTab = 'category' | 'overview' | 'about_outcomes' | 'assets' | 'curriculum';
 
 export const AdminCourseEdit: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -80,6 +83,12 @@ export const AdminCourseEdit: React.FC = () => {
     'Silicone spatulas and stainless steel mixing bowls',
     'Piping bags and standard open-star / round nozzle kit'
   ]);
+
+  // Downloadable Course Assets & Documents
+  const [resources, setResources] = useState<ResourceAttachment[]>([]);
+  const [uploadingAsset, setUploadingAsset] = useState(false);
+  const [assetUploadError, setAssetUploadError] = useState<string | null>(null);
+  const assetFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Tab 3: Curriculum State
   const [modules, setModules] = useState<Module[]>([]);
@@ -173,6 +182,10 @@ export const AdminCourseEdit: React.FC = () => {
     if (Array.isArray(equip) && equip.length > 0) {
       setEquipmentNeeded(equip);
     }
+
+    if (Array.isArray(existing.resources)) {
+      setResources(existing.resources);
+    }
   };
 
   const handleTitleChange = (val: string) => {
@@ -251,6 +264,89 @@ export const AdminCourseEdit: React.FC = () => {
     } finally {
       setCreatingCategory(false);
     }
+  };
+
+  // Course Asset / Document Handlers
+  const handleUploadAssetFile = async (file: File) => {
+    setAssetUploadError(null);
+    if (file.size > 15 * 1024 * 1024) {
+      setAssetUploadError('File size must be under 15 MB.');
+      return;
+    }
+
+    setUploadingAsset(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Failed to read selected file.'));
+        reader.readAsDataURL(file);
+      });
+
+      const token = localStorage.getItem('cakexperiment_auth_token');
+      const res = await fetch('/api/admin/upload-document', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {})
+        },
+        body: JSON.stringify({
+          dataUrl,
+          filename: file.name,
+          contentType: file.type || 'application/octet-stream'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok || !data?.url) {
+        throw new Error(data?.error || 'Failed to upload asset.');
+      }
+
+      const defaultTitle = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]+/g, ' ').trim() || file.name;
+      const newAsset: ResourceAttachment = {
+        id: `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: defaultTitle,
+        type: data.type || 'pdf',
+        size: data.sizeFormatted || 'Document',
+        url: data.url
+      };
+      setResources((prev) => [...prev, newAsset]);
+    } catch (err: any) {
+      setAssetUploadError(err?.message || 'Could not upload document.');
+    } finally {
+      setUploadingAsset(false);
+    }
+  };
+
+  const handleAddExternalAsset = () => {
+    setAssetUploadError(null);
+    setResources((prev) => [
+      ...prev,
+      {
+        id: `res-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        title: '',
+        type: 'pdf',
+        size: 'PDF Guide',
+        url: ''
+      }
+    ]);
+  };
+
+  const handleAssetChange = (index: number, patch: Partial<ResourceAttachment>) => {
+    setResources((prev) => prev.map((item, idx) => (idx === index ? { ...item, ...patch } : item)));
+  };
+
+  const handleMoveAsset = (index: number, direction: 'up' | 'down') => {
+    if (direction === 'up' && index === 0) return;
+    if (direction === 'down' && index === resources.length - 1) return;
+    const updated = [...resources];
+    const swapIdx = direction === 'up' ? index - 1 : index + 1;
+    [updated[index], updated[swapIdx]] = [updated[swapIdx], updated[index]];
+    setResources(updated);
+  };
+
+  const handleRemoveAsset = (index: number) => {
+    setResources((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   // Outcome Handlers
@@ -447,6 +543,7 @@ export const AdminCourseEdit: React.FC = () => {
       learningOutcomes: cleanOutcomes,
       prerequisites: cleanPrereqs,
       equipmentNeeded: cleanEquip,
+      resources: resources.filter((r) => r.title.trim() !== '' && r.url.trim() !== ''),
       modules
     };
 
@@ -625,7 +722,43 @@ export const AdminCourseEdit: React.FC = () => {
           </span>
         </button>
 
-        {/* Step 4: Curriculum */}
+        {/* Step 4: Assets & Docs */}
+        <button
+          type="button"
+          onClick={() => scrollToSection('assets', 'section-assets')}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '0.55rem',
+            padding: '0.85rem 0.9rem',
+            borderRadius: '12px',
+            border: 'none',
+            cursor: 'pointer',
+            backgroundColor: activeTab === 'assets' ? 'var(--color-berry)' : 'transparent',
+            color: activeTab === 'assets' ? '#FFFFFF' : 'var(--color-plum)',
+            fontWeight: 600,
+            fontSize: '0.9rem',
+            transition: 'all 0.2s ease'
+          }}
+        >
+          <Paperclip size={17} />
+          <span>4. Assets &amp; Docs</span>
+          <span
+            style={{
+              fontSize: '0.72rem',
+              padding: '0.15rem 0.55rem',
+              borderRadius: '999px',
+              backgroundColor: activeTab === 'assets' ? 'rgba(255,255,255,0.25)' : 'var(--color-cream)',
+              color: activeTab === 'assets' ? '#FFFFFF' : 'var(--color-berry)',
+              fontWeight: 700
+            }}
+          >
+            {resources.length}
+          </span>
+        </button>
+
+        {/* Step 5: Curriculum */}
         <button
           type="button"
           onClick={() => scrollToSection('curriculum', 'section-curriculum')}
@@ -646,7 +779,7 @@ export const AdminCourseEdit: React.FC = () => {
           }}
         >
           <Layers size={17} />
-          <span>4. Curriculum ({modules.length})</span>
+          <span>5. Curriculum ({modules.length})</span>
         </button>
       </div>
 
@@ -1148,6 +1281,220 @@ export const AdminCourseEdit: React.FC = () => {
                 </div>
               </div>
 
+            </div>
+
+            {/* -------------------------------------------------------------
+                SECTION: COURSE ASSETS & DOWNLOADABLE DOCUMENTS
+                ------------------------------------------------------------- */}
+            <div
+              id="section-assets"
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderRadius: 'var(--radius-lg)',
+                padding: '2rem',
+                border: '1px solid var(--border-subtle)',
+                boxShadow: 'var(--shadow-sm)'
+              }}
+            >
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', marginBottom: '1.25rem', paddingBottom: '1rem', borderBottom: '1px solid var(--border-subtle)' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <Paperclip size={20} color="var(--color-berry)" />
+                  <div>
+                    <h3 style={{ fontSize: '1.3rem', color: 'var(--color-plum)', margin: 0, fontWeight: 700 }}>
+                      Downloadable Recipes &amp; Course Assets
+                    </h3>
+                    <p style={{ color: 'var(--text-muted)', fontSize: '0.88rem', margin: 0 }}>
+                      Upload printable recipe cards, ratio worksheets, templates, or PDF guides synced to the student classroom.
+                    </p>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.6rem' }}>
+                  <span style={{ fontSize: '0.82rem', backgroundColor: 'var(--color-cream)', color: 'var(--color-berry)', padding: '0.35rem 0.75rem', borderRadius: '999px', fontWeight: 600 }}>
+                    {resources.length} {resources.length === 1 ? 'Asset' : 'Assets'} Attached
+                  </span>
+                  <input
+                    ref={assetFileInputRef}
+                    type="file"
+                    accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.png,.jpg,.jpeg,.webp,.zip"
+                    style={{ display: 'none' }}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        handleUploadAssetFile(file);
+                      }
+                      e.target.value = '';
+                    }}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingAsset}
+                    onClick={() => assetFileInputRef.current?.click()}
+                    className="btn btn-primary btn-sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', opacity: uploadingAsset ? 0.7 : 1 }}
+                  >
+                    <Upload size={15} /> {uploadingAsset ? 'Uploading...' : 'Upload Document'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleAddExternalAsset}
+                    className="btn btn-secondary btn-sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem' }}
+                  >
+                    <Plus size={15} /> Add Link
+                  </button>
+                </div>
+              </div>
+
+              {assetUploadError && (
+                <div style={{ backgroundColor: '#FFF5F5', border: '1px solid #FEB2B2', color: '#C53030', padding: '0.7rem 1rem', borderRadius: '8px', fontSize: '0.85rem', marginBottom: '1rem' }}>
+                  {assetUploadError}
+                </div>
+              )}
+
+              {resources.length === 0 ? (
+                <div
+                  style={{
+                    border: '1.5px dashed rgba(163, 61, 89, 0.3)',
+                    borderRadius: '12px',
+                    padding: '1.75rem',
+                    textAlign: 'center',
+                    backgroundColor: 'var(--color-cream)'
+                  }}
+                >
+                  <Paperclip size={26} color="var(--color-berry)" style={{ marginBottom: '0.5rem', opacity: 0.8 }} />
+                  <div style={{ fontWeight: 600, color: 'var(--color-plum)', fontSize: '0.95rem', marginBottom: '0.25rem' }}>
+                    No downloadable assets attached yet
+                  </div>
+                  <p style={{ color: 'var(--text-muted)', fontSize: '0.84rem', margin: '0 0 1rem 0' }}>
+                    Upload PDFs, Word recipe cards, Excel cost/ratio sheets, or images (max 15 MB per file).
+                  </p>
+                  <button
+                    type="button"
+                    disabled={uploadingAsset}
+                    onClick={() => assetFileInputRef.current?.click()}
+                    className="btn btn-secondary btn-sm"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem' }}
+                  >
+                    <Upload size={14} /> Choose File from Computer
+                  </button>
+                </div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  {resources.map((asset, aIdx) => (
+                    <div
+                      key={asset.id || aIdx}
+                      style={{
+                        display: 'flex',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                        gap: '0.65rem',
+                        backgroundColor: 'var(--color-cream)',
+                        padding: '0.75rem 1rem',
+                        borderRadius: '10px',
+                        border: '1px solid rgba(220, 165, 175, 0.35)'
+                      }}
+                    >
+                      <span
+                        style={{
+                          width: '28px',
+                          height: '28px',
+                          borderRadius: '50%',
+                          backgroundColor: 'var(--color-berry)',
+                          color: '#FFFFFF',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0
+                        }}
+                      >
+                        {String(aIdx + 1).padStart(2, '0')}
+                      </span>
+
+                      <input
+                        type="text"
+                        value={asset.title}
+                        onChange={(e) => handleAssetChange(aIdx, { title: e.target.value })}
+                        placeholder="Asset title (e.g. Master Recipe Card)"
+                        className="input-field"
+                        style={{ flex: '1 1 200px', minWidth: '160px', backgroundColor: '#FFFFFF', padding: '0.5rem 0.7rem', fontSize: '0.88rem' }}
+                      />
+
+                      <select
+                        value={asset.type}
+                        onChange={(e) => handleAssetChange(aIdx, { type: e.target.value as ResourceAttachment['type'] })}
+                        className="input-field"
+                        style={{ width: '120px', flex: '0 0 auto', backgroundColor: '#FFFFFF', padding: '0.5rem 0.55rem', fontSize: '0.84rem' }}
+                      >
+                        <option value="pdf">PDF</option>
+                        <option value="recipe">Recipe</option>
+                        <option value="template">Worksheet</option>
+                        <option value="doc">Document</option>
+                      </select>
+
+                      <input
+                        type="text"
+                        value={asset.size}
+                        onChange={(e) => handleAssetChange(aIdx, { size: e.target.value })}
+                        placeholder="Size (e.g. 1.2 MB)"
+                        className="input-field"
+                        style={{ width: '105px', flex: '0 0 auto', backgroundColor: '#FFFFFF', padding: '0.5rem 0.6rem', fontSize: '0.82rem' }}
+                      />
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flex: '1 1 200px', minWidth: '160px' }}>
+                        <input
+                          type="text"
+                          value={asset.url}
+                          onChange={(e) => handleAssetChange(aIdx, { url: e.target.value })}
+                          placeholder="Uploaded URL or https://..."
+                          className="input-field"
+                          style={{ flex: 1, backgroundColor: '#FFFFFF', padding: '0.5rem 0.65rem', fontSize: '0.82rem' }}
+                        />
+                        {asset.url && asset.url !== '#' && (
+                          <a
+                            href={asset.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Preview / Download file"
+                            style={{ color: 'var(--color-berry)', display: 'inline-flex', padding: '0.3rem' }}
+                          >
+                            <ExternalLink size={15} />
+                          </a>
+                        )}
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveAsset(aIdx, 'up')}
+                          disabled={aIdx === 0}
+                          style={{ background: 'none', border: 'none', cursor: aIdx === 0 ? 'default' : 'pointer', color: aIdx === 0 ? '#ccc' : 'var(--color-plum)', padding: '0.25rem' }}
+                        >
+                          <ChevronUp size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveAsset(aIdx, 'down')}
+                          disabled={aIdx === resources.length - 1}
+                          style={{ background: 'none', border: 'none', cursor: aIdx === resources.length - 1 ? 'default' : 'pointer', color: aIdx === resources.length - 1 ? '#ccc' : 'var(--color-plum)', padding: '0.25rem' }}
+                        >
+                          <ChevronDown size={15} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAsset(aIdx)}
+                          title="Remove asset"
+                          style={{ background: 'none', border: 'none', color: '#D32F2F', cursor: 'pointer', padding: '0.3rem' }}
+                        >
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* -------------------------------------------------------------
