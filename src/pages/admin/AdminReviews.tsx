@@ -7,6 +7,7 @@ import { ConfirmActionModal } from '../../components/admin/ConfirmActionModal';
 export const AdminReviews: React.FC = () => {
   const [reviews, setReviews] = useState<Review[]>(() => storageService.getReviews());
   const [deleteTarget, setDeleteTarget] = useState<Review | null>(null);
+  const [confirmClearAll, setConfirmClearAll] = useState(false);
 
   const handleStatusChange = (id: string, status: 'approved' | 'hidden') => {
     storageService.updateReviewStatus(id, status);
@@ -24,18 +25,47 @@ export const AdminReviews: React.FC = () => {
     setDeleteTarget(null);
   };
 
+  const handleClearAllReviews = () => {
+    storageService.clearAllReviews();
+    setReviews([]);
+    setConfirmClearAll(false);
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '2rem' }}>
       
-      <div>
-        <h1 style={{ fontSize: '1.8rem', color: 'var(--color-plum)', fontWeight: 600 }}>
-          Reviews & Testimonial Moderation
-        </h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-          Approve or hide student cake feedback displayed on public pages
-        </p>
+      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: '1rem' }}>
+        <div>
+          <h1 style={{ fontSize: '1.8rem', color: 'var(--color-plum)', fontWeight: 600 }}>
+            Reviews & Testimonial Moderation
+          </h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+            Approve or hide student cake feedback displayed on public pages
+          </p>
+        </div>
+        {reviews.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setConfirmClearAll(true)}
+            className="btn btn-secondary btn-sm"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', color: '#D32F2F', borderColor: '#FFCDD2' }}
+          >
+            <Trash2 size={14} /> Clear All Reviews ({reviews.length})
+          </button>
+        )}
       </div>
 
+      {reviews.length === 0 ? (
+        <div style={{ backgroundColor: '#FFFFFF', borderRadius: 'var(--radius-lg)', padding: '3.5rem 2rem', textAlign: 'center', border: '1px solid var(--border-subtle)' }}>
+          <MessageSquare size={38} color="var(--color-rose)" style={{ marginBottom: '0.75rem' }} />
+          <h3 style={{ color: 'var(--color-plum)', fontSize: '1.2rem', marginBottom: '0.35rem' }}>
+            No Student Reviews Yet
+          </h3>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', margin: 0 }}>
+            Genuine student reviews submitted on courses will appear here for approval or moderation.
+          </p>
+        </div>
+      ) : (
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
         {reviews.map((rev) => (
           <div
@@ -114,6 +144,7 @@ export const AdminReviews: React.FC = () => {
           </div>
         ))}
       </div>
+      )}
 
       <ConfirmActionModal
         open={Boolean(deleteTarget)}
@@ -123,6 +154,15 @@ export const AdminReviews: React.FC = () => {
         confirmLabel="Delete Review"
         onCancel={() => setDeleteTarget(null)}
         onConfirm={confirmDeleteReview}
+      />
+
+      <ConfirmActionModal
+        open={confirmClearAll}
+        title="Clear All Reviews?"
+        description={`This will permanently remove all ${reviews.length} review(s) from the platform.`}
+        confirmLabel="Clear All Reviews"
+        onCancel={() => setConfirmClearAll(false)}
+        onConfirm={handleClearAllReviews}
       />
 
     </div>
