@@ -535,6 +535,36 @@ export const AdminCourseEdit: React.FC = () => {
     });
   };
 
+  const handleMoveModule = (mIdx: number, direction: 'up' | 'down') => {
+    const targetIdx = direction === 'up' ? mIdx - 1 : mIdx + 1;
+    setModules((prev) => {
+      if (targetIdx < 0 || targetIdx >= prev.length) return prev;
+      const updated = [...prev];
+      const temp = updated[mIdx];
+      updated[mIdx] = updated[targetIdx];
+      updated[targetIdx] = temp;
+      return updated.map((m, idx) => ({ ...m, order: idx + 1 }));
+    });
+  };
+
+  const handleMoveLesson = (mIdx: number, lIdx: number, direction: 'up' | 'down') => {
+    const targetIdx = direction === 'up' ? lIdx - 1 : lIdx + 1;
+    setModules((prev) =>
+      prev.map((m, mi) => {
+        if (mi !== mIdx) return m;
+        const list = [...(m.lessons || [])];
+        if (targetIdx < 0 || targetIdx >= list.length) return m;
+        const temp = list[lIdx];
+        list[lIdx] = list[targetIdx];
+        list[targetIdx] = temp;
+        return {
+          ...m,
+          lessons: list.map((l, idx) => ({ ...l, order: idx + 1 }))
+        };
+      })
+    );
+  };
+
   const handleAddLesson = (modId: string) => {
     setModules(modules.map(m => {
       if (m.id !== modId) return m;
@@ -624,7 +654,14 @@ export const AdminCourseEdit: React.FC = () => {
       resources: resources
         .filter((r) => r.url.trim() !== '')
         .map((r) => ({ ...r, title: r.title.trim() || 'Course Resource', url: r.url.trim() })),
-      modules
+      modules: modules.map((m, mIdx) => ({
+        ...m,
+        order: mIdx + 1,
+        lessons: (m.lessons || []).map((l, lIdx) => ({
+          ...l,
+          order: lIdx + 1
+        }))
+      }))
     };
 
     // Immediate local cache
@@ -1952,13 +1989,33 @@ export const AdminCourseEdit: React.FC = () => {
                         <Layers size={18} color="var(--color-berry)" />
                         <span>Module {mIdx + 1}</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveModule(mod.id)}
-                        style={{ background: 'none', border: 'none', color: '#D32F2F', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}
-                      >
-                        <Trash2 size={14} /> Remove Module
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveModule(mIdx, 'up')}
+                          disabled={mIdx === 0}
+                          title="Move module up"
+                          style={{ background: 'none', border: 'none', cursor: mIdx === 0 ? 'default' : 'pointer', color: mIdx === 0 ? '#ccc' : 'var(--color-plum)', padding: '0.25rem' }}
+                        >
+                          <ChevronUp size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleMoveModule(mIdx, 'down')}
+                          disabled={mIdx === modules.length - 1}
+                          title="Move module down"
+                          style={{ background: 'none', border: 'none', cursor: mIdx === modules.length - 1 ? 'default' : 'pointer', color: mIdx === modules.length - 1 ? '#ccc' : 'var(--color-plum)', padding: '0.25rem' }}
+                        >
+                          <ChevronDown size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveModule(mod.id)}
+                          style={{ background: 'none', border: 'none', color: '#D32F2F', cursor: 'pointer', display: 'flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.8rem' }}
+                        >
+                          <Trash2 size={14} /> Remove Module
+                        </button>
+                      </div>
                     </div>
 
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1rem' }}>
@@ -2148,14 +2205,34 @@ export const AdminCourseEdit: React.FC = () => {
                                 });
                               }}
                             />
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveLesson(mod.id, les.id)}
-                              style={{ background: 'none', border: 'none', color: '#D32F2F', cursor: 'pointer', padding: '0.2rem', flexShrink: 0 }}
-                              title="Delete lesson"
-                            >
-                              <Trash2 size={14} />
-                            </button>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.15rem', flexShrink: 0 }}>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveLesson(mIdx, lIdx, 'up')}
+                                disabled={lIdx === 0}
+                                title="Move lesson up"
+                                style={{ background: 'none', border: 'none', cursor: lIdx === 0 ? 'default' : 'pointer', color: lIdx === 0 ? '#ccc' : 'var(--color-plum)', padding: '0.2rem' }}
+                              >
+                                <ChevronUp size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleMoveLesson(mIdx, lIdx, 'down')}
+                                disabled={lIdx === (mod.lessons?.length || 1) - 1}
+                                title="Move lesson down"
+                                style={{ background: 'none', border: 'none', cursor: lIdx === (mod.lessons?.length || 1) - 1 ? 'default' : 'pointer', color: lIdx === (mod.lessons?.length || 1) - 1 ? '#ccc' : 'var(--color-plum)', padding: '0.2rem' }}
+                              >
+                                <ChevronDown size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveLesson(mod.id, les.id)}
+                                style={{ background: 'none', border: 'none', color: '#D32F2F', cursor: 'pointer', padding: '0.2rem', flexShrink: 0 }}
+                                title="Delete lesson"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
                         ))}
                       </div>
